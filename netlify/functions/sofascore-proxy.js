@@ -10,74 +10,9 @@ exports.handler = async function (event) {
     };
   }
 
-  // Headers che simulano una richiesta browser reale
-  const options = {
-    hostname: "api.sofascore.com",
-    path: `/api/v1/event/${eventId}/lineups`,
-    method: "GET",
-    headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-      Accept: "application/json, text/plain, */*",
-      "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
-      "Cache-Control": "no-cache",
-      Pragma: "no-cache",
-      Referer: "https://www.sofascore.com/",
-      Origin: "https://www.sofascore.com",
-    },
-  };
-
   try {
-    const data = await new Promise((resolve, reject) => {
-      const req = https.request(options, (res) => {
-        let body = "";
-        res.on("data", (chunk) => (body += chunk));
-        res.on("end", () => {
-          if (res.statusCode !== 200) {
-            reject(
-              new Error(
-                `Sofascore ha risposto con status ${res.statusCode}: ${body}`
-              )
-            );
-            return;
-          }
-          try {
-            resolve(JSON.parse(body));
-          } catch {
-            reject(new Error("Risposta non JSON da Sofascore"));
-          }
-        });
-      });
-      req.on("error", reject);
-      req.end();
-    });
-
-    // Estrae i dati rilevanti da home e away
-    const result = { home: [], away: [] };
-
-    for (const side of ["home", "away"]) {
-      const players = data[side]?.players || [];
-      for (const entry of players) {
-        const p = entry.player;
-        const stats = entry.statistics;
-        // Sofascore usa "rating" come stringa es. "7.2"
-        const rating = stats?.rating ? parseFloat(stats.rating) : null;
-        // didNotPlay: true se non è entrato
-        const didNotPlay =
-          entry.substitute === true && !stats?.minutesPlayed;
-
-        result[side].push({
-          id: p.id,
-          name: p.name,
-          shortName: p.shortName,
-          position: mapPosition(p.position),
-          rating: rating,
-          didNotPlay: didNotPlay,
-          minutesPlayed: stats?.minutesPlayed || 0,
-        });
-      }
-    }
-
+    const data = await fetchRapidAPI(eventId);
+    const result = parseLineups(data);
     return {
       statusCode: 200,
       headers: {
@@ -87,21 +22,83 @@ exports.handler = async function (event) {
       body: JSON.stringify(result),
     };
   } catch (err) {
+    // Partita non ancora disponibile su Sofascore
+    if (err.status === 404) {
+      return {
+        statusCode: 200,
+        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        body: JSON.stringify({ home: [], away: [], unavailable: true, reason: "Dati non ancora disponibili" }),
+      };
+    }
     return {
-      statusCode: 500,
+      statusCode: err.status || 500,
       headers: { "Access-Control-Allow-Origin": "*" },
       body: JSON.stringify({ error: err.message }),
     };
   }
 };
 
-// Mappa posizione Sofascore → nostro formato P/D/C/A
+function fetchRapidAPI(matchId) {
+  return new Promise((resolve, reject) => {
+    const options = {
+      hostname: "sofascore.p.rapidapi.com",
+      path: `/matches/get-lineups?matchId=${matchId}`,
+      method: "GET",
+      headers: {
+        "x-rapidapi-host": "sofascore.p.rapidapi.com",
+        "x-rapidapi-key": process.env.RAPIDAPI_KEY,
+      },
+    };
+
+    const req = https.request(options, (res) => {
+      const chunks = [];
+      res.on("data", chunk => chunks.push(chunk));
+      res.on("end", () => {
+        const raw = Buffer.concat(chunks).toString("utf-8");
+        if (res.statusCode !== 200) {
+          const err = new Error(`RapidAPI status ${res.statusCode}: ${raw.slice(0, 200)}`);
+          err.status = res.statusCode;
+          reject(err);
+          return;
+        }
+        try { resolve(JSON.parse(raw)); }
+        catch { reject(new Error("Risposta non JSON da RapidAPI")); }
+      });
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
 function mapPosition(pos) {
   if (!pos) return "C";
   const p = pos.toUpperCase();
-  if (p === "G" || p === "GK" || p === "GOALKEEPER") return "P";
-  if (p === "D" || p === "DEFENDER" || p === "DC" || p === "DL" || p === "DR" || p === "WB") return "D";
-  if (p === "M" || p === "MIDFIELDER" || p === "MC" || p === "ML" || p === "MR" || p === "AM" || p === "DM") return "C";
-  if (p === "F" || p === "FORWARD" || p === "ATTACKER" || p === "ST" || p === "SS" || p === "LW" || p === "RW") return "A";
+  if (["G", "GK", "GOALKEEPER"].includes(p)) return "P";
+  if (["D", "DEFENDER", "DC", "DL", "DR", "WB"].includes(p)) return "D";
+  if (["M", "MIDFIELDER", "MC", "ML", "MR", "AM", "DM"].includes(p)) return "C";
+  if (["F", "FORWARD", "ATTACKER", "ST", "SS", "LW", "RW"].includes(p)) return "A";
   return "C";
+}
+
+function parseLineups(data) {
+  const result = { home: [], away: [] };
+  for (const side of ["home", "away"]) {
+    const players = data[side]?.players || [];
+    for (const entry of players) {
+      const p = entry.player;
+      const stats = entry.statistics;
+      const rating = stats?.rating ? Math.round(parseFloat(stats.rating) * 10) / 10 : null;
+      const didNotPlay = entry.substitute === true && !(stats?.minutesPlayed > 0);
+      result[side].push({
+        id: p.id,
+        name: p.name,
+        shortName: p.shortName,
+        position: mapPosition(entry.position || p.position),
+        rating,
+        didNotPlay,
+        minutesPlayed: stats?.minutesPlayed || 0,
+      });
+    }
+  }
+  return result;
 }

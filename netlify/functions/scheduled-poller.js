@@ -1,14 +1,13 @@
 // ============================================================
 // FANTAMONDIALE 2026 — scheduled-poller.js
-// Netlify Scheduled Function — gira ogni 5 minuti
-// Legge le partite in corso, prende i voti da Sofascore,
-// li scrive su Firebase Realtime Database
+// Netlify Scheduled Function — cron ogni 5 min
+// Chiama RapidAPI ogni 15 min per partita attiva
 // ============================================================
 
 const https = require("https");
 const admin = require("firebase-admin");
 
-// ── MATCHES (copia di matches.js per uso server-side) ──────
+// ── MATCHES ────────────────────────────────────────────────
 const MATCHES = {
   "1": [
     { eventId: "15186710", home: "Messico",          away: "Sudafrica",       kickoff: "2026-06-11T21:00:00Z" },
@@ -91,6 +90,12 @@ const MATCHES = {
   "4": [], "5": [], "6": [], "7": [], "8": [],
 };
 
+// Fasi eliminatorie (4-8) hanno supplementari possibili → finestra più lunga
+const GIORNATE_ELIMINATORIE = ["4","5","6","7","8"];
+const FINESTRA_GIRONI_MS    = 120 * 60 * 1000; // 120 min
+const FINESTRA_ELIM_MS      = 165 * 60 * 1000; // 165 min
+const POLLING_INTERVAL_MS   = 15 * 60 * 1000;  // 15 min — rate limit RapidAPI
+
 // ── FIREBASE ADMIN INIT ────────────────────────────────────
 let firebaseApp;
 function getFirebase() {
@@ -106,23 +111,16 @@ function getFirebase() {
 
 // ── HELPERS ────────────────────────────────────────────────
 
-// Trova la giornata di una partita dato il suo eventId
-function findGiornata(eventId) {
-  for (const [gId, matches] of Object.entries(MATCHES)) {
-    if (matches.find(m => m.eventId === eventId)) return gId;
-  }
-  return null;
-}
-
-// Restituisce tutte le partite attualmente in corso
-// (tra kickoff e kickoff + 130 minuti come margine)
+// Restituisce le partite attive considerando la finestra corretta per fase
 function getActiveMatches(nowMs) {
   const active = [];
   for (const [gId, matches] of Object.entries(MATCHES)) {
+    const isElim = GIORNATE_ELIMINATORIE.includes(gId);
+    const finestra = isElim ? FINESTRA_ELIM_MS : FINESTRA_GIRONI_MS;
     for (const match of matches) {
       if (!match.eventId || !match.kickoff) continue;
-      const ko = new Date(match.kickoff).getTime();
-      const end = ko + 130 * 60 * 1000; // 130 min dopo il kickoff
+      const ko  = new Date(match.kickoff).getTime();
+      const end = ko + finestra;
       if (nowMs >= ko && nowMs <= end) {
         active.push({ ...match, giornata: gId });
       }
@@ -131,43 +129,53 @@ function getActiveMatches(nowMs) {
   return active;
 }
 
-// Mappa posizione Sofascore → P/D/C/A
+// Controlla se è passato abbastanza tempo dall'ultimo polling per questa partita
+// Usa Firebase per salvare il timestamp dell'ultimo polling
+async function shouldPoll(db, eventId, nowMs) {
+  const ref = db.ref(`pollerState/${eventId}/lastPolled`);
+  const snap = await ref.once("value");
+  const lastPolled = snap.val() || 0;
+  if (nowMs - lastPolled >= POLLING_INTERVAL_MS) {
+    await ref.set(nowMs);
+    return true;
+  }
+  return false;
+}
+
 function mapPosition(pos) {
   if (!pos) return "C";
   const p = pos.toUpperCase();
   if (["G","GK","GOALKEEPER"].includes(p)) return "P";
-  if (["D","DEFENDER","DC","DL","DR","WB","DM"].includes(p)) return "D";
-  if (["M","MIDFIELDER","MC","ML","MR","AM"].includes(p)) return "C";
+  if (["D","DEFENDER","DC","DL","DR","WB"].includes(p)) return "D";
+  if (["M","MIDFIELDER","MC","ML","MR","AM","DM"].includes(p)) return "C";
   if (["F","FORWARD","ATTACKER","ST","SS","LW","RW"].includes(p)) return "A";
   return "C";
 }
 
-// Chiama Sofascore e restituisce i lineups con ratings
-function fetchLineups(eventId) {
+function fetchRapidAPI(matchId) {
   return new Promise((resolve, reject) => {
     const options = {
-      hostname: "api.sofascore.com",
-      path: `/api/v1/event/${eventId}/lineups`,
+      hostname: "sofascore.p.rapidapi.com",
+      path: `/matches/get-lineups?matchId=${matchId}`,
       method: "GET",
       headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "Accept": "application/json, text/plain, */*",
-        "Accept-Language": "it-IT,it;q=0.9",
-        "Cache-Control": "no-cache",
-        "Referer": "https://www.sofascore.com/",
-        "Origin": "https://www.sofascore.com",
+        "x-rapidapi-host": "sofascore.p.rapidapi.com",
+        "x-rapidapi-key": process.env.RAPIDAPI_KEY,
       },
     };
     const req = https.request(options, (res) => {
-      let body = "";
-      res.on("data", chunk => body += chunk);
+      const chunks = [];
+      res.on("data", chunk => chunks.push(chunk));
       res.on("end", () => {
+        const raw = Buffer.concat(chunks).toString("utf-8");
         if (res.statusCode !== 200) {
-          reject(new Error(`Sofascore status ${res.statusCode} per eventId ${eventId}`));
+          const err = new Error(`RapidAPI status ${res.statusCode}`);
+          err.status = res.statusCode;
+          reject(err);
           return;
         }
-        try { resolve(JSON.parse(body)); }
-        catch { reject(new Error("Risposta non JSON da Sofascore")); }
+        try { resolve(JSON.parse(raw)); }
+        catch { reject(new Error("Risposta non JSON")); }
       });
     });
     req.on("error", reject);
@@ -175,51 +183,42 @@ function fetchLineups(eventId) {
   });
 }
 
-// Converte i dati Sofascore in { nazione: { nomeGiocatore: { v, sv, source } } }
 function parseLineups(data, match) {
   const result = {};
-
-  for (const side of ["home", "away"]) {
-    const nazione = match[side];
-    if (!nazione) continue;
+  for (const [side, nazione] of [["home", match.home], ["away", match.away]]) {
     result[nazione] = {};
-
     const players = data[side]?.players || [];
     for (const entry of players) {
-      const p = entry.player;
+      const p     = entry.player;
       const stats = entry.statistics;
       const rating = stats?.rating ? Math.round(parseFloat(stats.rating) * 10) / 10 : null;
-      // SV = giocatore in panchina che non è mai entrato
-      const sv = entry.substitute === true && !(stats?.minutesPlayed > 0);
-
+      const sv     = entry.substitute === true && !(stats?.minutesPlayed > 0);
       if (sv) {
         result[nazione][p.name] = { sv: true, flags: {}, source: "sofascore" };
       } else if (rating !== null) {
         result[nazione][p.name] = { v: rating, sv: false, flags: {}, source: "sofascore" };
       }
-      // se rating è null e non è SV = non ancora giocato, non scriviamo nulla
     }
   }
   return result;
 }
 
-// Scrive i voti su Firebase preservando i flags già inseriti manualmente
 async function writeVoti(db, giornata, votiNuovi) {
+  const writes = [];
   for (const [nazione, giocatori] of Object.entries(votiNuovi)) {
     for (const [nome, dati] of Object.entries(giocatori)) {
-      const path = `global/voti/${nazione}/${giornata}/${nome}`;
-      const ref = db.ref(path);
+      const ref  = db.ref(`global/voti/${nazione}/${giornata}/${nome}`);
       const snap = await ref.once("value");
       const existing = snap.val() || {};
-
-      // Preserva i flags inseriti a mano, aggiorna solo v/sv/source
-      const updated = {
+      writes.push(ref.set({
         ...dati,
-        flags: existing.flags || {}, // mantieni bonus/malus manuali
-      };
-      await ref.set(updated);
+        flags: existing.flags || {}, // preserva bonus/malus manuali
+      }));
     }
   }
+  await Promise.all(writes);
+  // Aggiorna _updatedAt così listenGlobal() nel client riceve l'update
+  await db.ref("global/_updatedAt").set(Date.now());
 }
 
 // ── HANDLER PRINCIPALE ─────────────────────────────────────
@@ -227,37 +226,44 @@ exports.handler = async function () {
   const now = Date.now();
   const activeMatches = getActiveMatches(now);
 
-  if (activeMatches.length === 0) {
-    console.log(`[poller] Nessuna partita in corso alle ${new Date(now).toISOString()}`);
-    return { statusCode: 200, body: "Nessuna partita in corso" };
+  if (!activeMatches.length) {
+    console.log(`[poller] Nessuna partita attiva alle ${new Date(now).toISOString()}`);
+    return { statusCode: 200, body: "Nessuna partita attiva" };
   }
 
-  console.log(`[poller] ${activeMatches.length} partite in corso: ${activeMatches.map(m => `${m.home}-${m.away}`).join(", ")}`);
+  console.log(`[poller] ${activeMatches.length} partite attive: ${activeMatches.map(m => `${m.home}-${m.away}`).join(", ")}`);
 
   let db;
   try {
     db = getFirebase();
   } catch (err) {
     console.error("[poller] Errore init Firebase:", err.message);
-    return { statusCode: 500, body: "Errore Firebase init" };
+    return { statusCode: 500, body: "Errore Firebase" };
   }
 
   const results = [];
   for (const match of activeMatches) {
+    // Controlla se sono passati 15 min dall'ultimo polling per questa partita
+    const doPoll = await shouldPoll(db, match.eventId, now);
+    if (!doPoll) {
+      console.log(`[poller] ⏭ Skip ${match.home}-${match.away} (polling < 15 min fa)`);
+      results.push(`⏭ ${match.home}-${match.away}: skipped`);
+      continue;
+    }
+
     try {
-      const data = await fetchLineups(match.eventId);
-      const voti = parseLineups(data, match);
+      const data  = await fetchRapidAPI(match.eventId);
+      const voti  = parseLineups(data, match);
       await writeVoti(db, match.giornata, voti);
-      results.push(`✓ ${match.home}-${match.away} (G${match.giornata})`);
-      console.log(`[poller] ✓ Voti scritti per ${match.home}-${match.away}`);
+      const nHome = Object.keys(voti[match.home] || {}).length;
+      const nAway = Object.keys(voti[match.away] || {}).length;
+      results.push(`✓ ${match.home}(${nHome}) - ${match.away}(${nAway})`);
+      console.log(`[poller] ✓ ${match.home}-${match.away}: ${nHome}+${nAway} voti scritti`);
     } catch (err) {
       results.push(`✗ ${match.home}-${match.away}: ${err.message}`);
-      console.error(`[poller] ✗ Errore per ${match.home}-${match.away}:`, err.message);
+      console.error(`[poller] ✗ ${match.home}-${match.away}:`, err.message);
     }
   }
 
-  return {
-    statusCode: 200,
-    body: results.join("\n"),
-  };
+  return { statusCode: 200, body: results.join("\n") };
 };

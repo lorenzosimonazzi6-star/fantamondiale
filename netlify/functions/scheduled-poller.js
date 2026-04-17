@@ -183,20 +183,62 @@ function fetchRapidAPI(matchId) {
   });
 }
 
+// Estrae flags (bonus/malus) dalle statistiche grezze Sofascore
+function extractFlags(stats, ruolo, goalsAgainst) {
+  if (!stats) return {};
+  const flags = {};
+
+  // Gol (multi) — tutti i ruoli
+  if (stats.goals > 0) flags.gol = stats.goals;
+
+  // Assist (multi) — tutti i ruoli
+  if (stats.goalAssist > 0) flags.assist = stats.goalAssist;
+
+  // Solo portiere
+  if (ruolo === "P") {
+    // Rigore parato (multi)
+    if (stats.penaltySave > 0) flags.rigpar = stats.penaltySave;
+    // Porta inviolata: giocato >=90 min e 0 gol subiti
+    if (stats.minutesPlayed >= 90 && goalsAgainst === 0) flags.pi = 1;
+    // Gol subiti (multi)
+    if (goalsAgainst > 0) flags.gs = goalsAgainst;
+  }
+
+  // Malus — tutti i ruoli
+  if (stats.yellowCards > 0) flags.amm = true;
+  if (stats.redCards > 0 || stats.yellowRedCards > 0) flags.esp = true;
+  if (stats.ownGoals > 0) flags.aut = stats.ownGoals;
+  if (stats.penaltyMiss > 0) flags.rig = true;
+
+  return flags;
+}
+
 function parseLineups(data, match) {
   const result = {};
+
+  // Calcola gol segnati per porta inviolata e gol subiti portiere
+  const goalsHome = (data.home?.players || [])
+    .reduce((sum, e) => sum + (e.statistics?.goals || 0), 0);
+  const goalsAway = (data.away?.players || [])
+    .reduce((sum, e) => sum + (e.statistics?.goals || 0), 0);
+
   for (const [side, nazione] of [["home", match.home], ["away", match.away]]) {
     result[nazione] = {};
+    const goalsAgainst = side === "home" ? goalsAway : goalsHome;
     const players = data[side]?.players || [];
+
     for (const entry of players) {
-      const p     = entry.player;
-      const stats = entry.statistics;
+      const p      = entry.player;
+      const stats  = entry.statistics;
+      const ruolo  = mapPosition(entry.position || p.position);
       const rating = stats?.rating ? Math.round(parseFloat(stats.rating) * 10) / 10 : null;
       const sv     = entry.substitute === true && !(stats?.minutesPlayed > 0);
+      const flags  = extractFlags(stats, ruolo, goalsAgainst);
+
       if (sv) {
-        result[nazione][p.name] = { sv: true, flags: {}, source: "sofascore" };
+        result[nazione][p.name] = { sv: true, flags, source: "sofascore" };
       } else if (rating !== null) {
-        result[nazione][p.name] = { v: rating, sv: false, flags: {}, source: "sofascore" };
+        result[nazione][p.name] = { v: rating, sv: false, flags, source: "sofascore" };
       }
     }
   }
@@ -210,9 +252,15 @@ async function writeVoti(db, giornata, votiNuovi) {
       const ref  = db.ref(`global/voti/${nazione}/${giornata}/${nome}`);
       const snap = await ref.once("value");
       const existing = snap.val() || {};
+      // Strategia merge flags:
+      // - Se il voto viene da Sofascore per la prima volta → usa flags automatici
+      // - Se il superadmin ha già modificato manualmente i flags → preserva le sue modifiche
+      const existingFlags = existing.flags || {};
+      const hasManualEdits = existing.source === "sofascore" &&
+        JSON.stringify(existingFlags) !== JSON.stringify(dati.flags || {});
       writes.push(ref.set({
         ...dati,
-        flags: existing.flags || {}, // preserva bonus/malus manuali
+        flags: hasManualEdits ? existingFlags : (dati.flags || {}),
       }));
     }
   }

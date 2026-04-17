@@ -2415,10 +2415,14 @@ async function importFromSofascore(eventId, home, away, gId, btnEl) {
       if (!globalState.voti[nazione][gId]) globalState.voti[nazione][gId] = {};
       for (const p of players) {
         const existing = globalState.voti[nazione][gId][p.name] || {};
-        if (p.didNotPlay || p.minutesPlayed === 0 && p.rating === null) {
-          globalState.voti[nazione][gId][p.name] = { sv: true, flags: existing.flags || {}, source: "sofascore" };
+        // Preserva modifiche manuali ai flags se già presenti
+        const flagsDaUsare = (existing.source === "sofascore" && existing.flags && Object.keys(existing.flags).length > 0)
+          ? existing.flags
+          : (p.flags || {});
+        if (p.didNotPlay || (p.minutesPlayed === 0 && p.rating === null)) {
+          globalState.voti[nazione][gId][p.name] = { sv: true, flags: flagsDaUsare, source: "sofascore" };
         } else if (p.rating !== null) {
-          globalState.voti[nazione][gId][p.name] = { v: p.rating, sv: false, flags: existing.flags || {}, source: "sofascore" };
+          globalState.voti[nazione][gId][p.name] = { v: p.rating, sv: false, flags: flagsDaUsare, source: "sofascore" };
           if (side === "home") countHome++; else countAway++;
         }
       }

@@ -1,0 +1,263 @@
+// ============================================================
+// FANTAMONDIALE 2026 — scheduled-poller.js
+// Netlify Scheduled Function — gira ogni 5 minuti
+// Legge le partite in corso, prende i voti da Sofascore,
+// li scrive su Firebase Realtime Database
+// ============================================================
+
+const https = require("https");
+const admin = require("firebase-admin");
+
+// ── MATCHES (copia di matches.js per uso server-side) ──────
+const MATCHES = {
+  "1": [
+    { eventId: "15186710", home: "Messico",          away: "Sudafrica",       kickoff: "2026-06-11T21:00:00Z" },
+    { eventId: "15186720", home: "Corea del Sud",    away: "Repubblica Ceca", kickoff: "2026-06-12T04:00:00Z" },
+    { eventId: "15186836", home: "Canada",           away: "Bosnia",          kickoff: "2026-06-12T21:00:00Z" },
+    { eventId: "15186873", home: "USA",              away: "Paraguay",        kickoff: "2026-06-13T03:00:00Z" },
+    { eventId: "15186526", home: "Qatar",            away: "Svizzera",        kickoff: "2026-06-13T21:00:00Z" },
+    { eventId: "15186850", home: "Brasile",          away: "Marocco",         kickoff: "2026-06-14T00:00:00Z" },
+    { eventId: "15186853", home: "Haiti",            away: "Scozia",          kickoff: "2026-06-14T03:00:00Z" },
+    { eventId: "15186874", home: "Australia",        away: "Turchia",         kickoff: "2026-06-14T06:00:00Z" },
+    { eventId: "15186899", home: "Germania",         away: "Curacao",         kickoff: "2026-06-14T19:00:00Z" },
+    { eventId: "15186945", home: "Olanda",           away: "Giappone",        kickoff: "2026-06-14T22:00:00Z" },
+    { eventId: "15186904", home: "Costa d'Avorio",   away: "Ecuador",         kickoff: "2026-06-15T01:00:00Z" },
+    { eventId: "15186951", home: "Svezia",           away: "Tunisia",         kickoff: "2026-06-15T04:00:00Z" },
+    { eventId: "15186783", home: "Spagna",           away: "Capo Verde",      kickoff: "2026-06-15T18:00:00Z" },
+    { eventId: "15186837", home: "Belgio",           away: "Egitto",          kickoff: "2026-06-15T21:00:00Z" },
+    { eventId: "15186811", home: "Arabia Saudita",   away: "Uruguay",         kickoff: "2026-06-16T00:00:00Z" },
+    { eventId: "15186832", home: "Iran",             away: "Nuova Zelanda",   kickoff: "2026-06-16T03:00:00Z" },
+    { eventId: "15186501", home: "Francia",          away: "Senegal",         kickoff: "2026-06-16T21:00:00Z" },
+    { eventId: "15186773", home: "Iraq",             away: "Norvegia",        kickoff: "2026-06-17T00:00:00Z" },
+    { eventId: "15186854", home: "Argentina",        away: "Algeria",         kickoff: "2026-06-17T03:00:00Z" },
+    { eventId: "15186751", home: "Austria",          away: "Giordania",       kickoff: "2026-06-17T06:00:00Z" },
+    { eventId: "15186709", home: "Portogallo",       away: "Congo",           kickoff: "2026-06-17T19:00:00Z" },
+    { eventId: "15186504", home: "Inghilterra",      away: "Croazia",         kickoff: "2026-06-17T22:00:00Z" },
+    { eventId: "15186687", home: "Ghana",            away: "Panama",          kickoff: "2026-06-18T01:00:00Z" },
+    { eventId: "15186722", home: "Uzbekistan",       away: "Colombia",        kickoff: "2026-06-18T04:00:00Z" },
+  ],
+  "2": [
+    { eventId: "15186731", home: "Repubblica Ceca",  away: "Sudafrica",       kickoff: "2026-06-18T18:00:00Z" },
+    { eventId: "15186806", home: "Svizzera",         away: "Bosnia",          kickoff: "2026-06-18T21:00:00Z" },
+    { eventId: "15186798", home: "Canada",           away: "Qatar",           kickoff: "2026-06-19T00:00:00Z" },
+    { eventId: "15186490", home: "Messico",          away: "Corea del Sud",   kickoff: "2026-06-19T03:00:00Z" },
+    { eventId: "15186878", home: "USA",              away: "Australia",       kickoff: "2026-06-19T21:00:00Z" },
+    { eventId: "15186859", home: "Scozia",           away: "Marocco",         kickoff: "2026-06-20T00:00:00Z" },
+    { eventId: "15186856", home: "Brasile",          away: "Haiti",           kickoff: "2026-06-20T02:30:00Z" },
+    { eventId: "15186879", home: "Turchia",          away: "Paraguay",        kickoff: "2026-06-20T05:00:00Z" },
+    { eventId: "15186957", home: "Olanda",           away: "Svezia",          kickoff: "2026-06-20T19:00:00Z" },
+    { eventId: "15186905", home: "Germania",         away: "Costa d'Avorio",  kickoff: "2026-06-20T22:00:00Z" },
+    { eventId: "15186906", home: "Ecuador",          away: "Curacao",         kickoff: "2026-06-21T02:00:00Z" },
+    { eventId: "15186963", home: "Tunisia",          away: "Giappone",        kickoff: "2026-06-21T06:00:00Z" },
+    { eventId: "15186840", home: "Spagna",           away: "Arabia Saudita",  kickoff: "2026-06-21T18:00:00Z" },
+    { eventId: "15186499", home: "Belgio",           away: "Iran",            kickoff: "2026-06-21T21:00:00Z" },
+    { eventId: "15186800", home: "Uruguay",          away: "Capo Verde",      kickoff: "2026-06-22T00:00:00Z" },
+    { eventId: "15186827", home: "Nuova Zelanda",    away: "Egitto",          kickoff: "2026-06-22T03:00:00Z" },
+    { eventId: "15186502", home: "Argentina",        away: "Austria",         kickoff: "2026-06-22T19:00:00Z" },
+    { eventId: "15186769", home: "Francia",          away: "Iraq",            kickoff: "2026-06-22T23:00:00Z" },
+    { eventId: "15186770", home: "Norvegia",         away: "Senegal",         kickoff: "2026-06-23T02:00:00Z" },
+    { eventId: "15186740", home: "Giordania",        away: "Algeria",         kickoff: "2026-06-23T05:00:00Z" },
+    { eventId: "15186858", home: "Portogallo",       away: "Uzbekistan",      kickoff: "2026-06-23T19:00:00Z" },
+    { eventId: "15186672", home: "Inghilterra",      away: "Ghana",           kickoff: "2026-06-23T22:00:00Z" },
+    { eventId: "15186520", home: "Panama",           away: "Croazia",         kickoff: "2026-06-24T01:00:00Z" },
+    { eventId: "15186713", home: "Colombia",         away: "Congo",           kickoff: "2026-06-24T04:00:00Z" },
+  ],
+  "3": [
+    { eventId: "15186829", home: "Bosnia",           away: "Qatar",           kickoff: "2026-06-24T21:00:00Z" },
+    { eventId: "15186821", home: "Svizzera",         away: "Canada",          kickoff: "2026-06-24T21:00:00Z" },
+    { eventId: "15186864", home: "Marocco",          away: "Haiti",           kickoff: "2026-06-25T00:00:00Z" },
+    { eventId: "15186861", home: "Scozia",           away: "Brasile",         kickoff: "2026-06-25T00:00:00Z" },
+    { eventId: "15186732", home: "Repubblica Ceca",  away: "Messico",         kickoff: "2026-06-25T03:00:00Z" },
+    { eventId: "15186744", home: "Sudafrica",        away: "Corea del Sud",   kickoff: "2026-06-25T03:00:00Z" },
+    { eventId: "15186908", home: "Curacao",          away: "Costa d'Avorio",  kickoff: "2026-06-25T22:00:00Z" },
+    { eventId: "15186907", home: "Ecuador",          away: "Germania",        kickoff: "2026-06-25T22:00:00Z" },
+    { eventId: "15186972", home: "Giappone",         away: "Svezia",          kickoff: "2026-06-26T01:00:00Z" },
+    { eventId: "15186973", home: "Tunisia",          away: "Olanda",          kickoff: "2026-06-26T01:00:00Z" },
+    { eventId: "15186891", home: "Paraguay",         away: "Australia",       kickoff: "2026-06-26T04:00:00Z" },
+    { eventId: "15186887", home: "Turchia",          away: "USA",             kickoff: "2026-06-26T04:00:00Z" },
+    { eventId: "15186537", home: "Norvegia",         away: "Francia",         kickoff: "2026-06-26T21:00:00Z" },
+    { eventId: "15186771", home: "Senegal",          away: "Iraq",            kickoff: "2026-06-26T21:00:00Z" },
+    { eventId: "15186803", home: "Capo Verde",       away: "Arabia Saudita",  kickoff: "2026-06-27T02:00:00Z" },
+    { eventId: "15186841", home: "Uruguay",          away: "Spagna",          kickoff: "2026-06-27T02:00:00Z" },
+    { eventId: "15186828", home: "Egitto",           away: "Iran",            kickoff: "2026-06-27T05:00:00Z" },
+    { eventId: "15186822", home: "Nuova Zelanda",    away: "Belgio",          kickoff: "2026-06-27T05:00:00Z" },
+    { eventId: "15186624", home: "Croazia",          away: "Ghana",           kickoff: "2026-06-27T23:00:00Z" },
+    { eventId: "15186676", home: "Panama",           away: "Inghilterra",     kickoff: "2026-06-27T23:00:00Z" },
+    { eventId: "15186696", home: "Colombia",         away: "Portogallo",      kickoff: "2026-06-28T01:30:00Z" },
+    { eventId: "15186717", home: "Congo",            away: "Uzbekistan",      kickoff: "2026-06-28T01:30:00Z" },
+    { eventId: "15186747", home: "Algeria",          away: "Austria",         kickoff: "2026-06-28T04:00:00Z" },
+    { eventId: "15186734", home: "Giordania",        away: "Argentina",       kickoff: "2026-06-28T04:00:00Z" },
+  ],
+  "4": [], "5": [], "6": [], "7": [], "8": [],
+};
+
+// ── FIREBASE ADMIN INIT ────────────────────────────────────
+let firebaseApp;
+function getFirebase() {
+  if (!firebaseApp) {
+    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+    firebaseApp = admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount),
+      databaseURL: process.env.FIREBASE_DATABASE_URL,
+    });
+  }
+  return admin.database();
+}
+
+// ── HELPERS ────────────────────────────────────────────────
+
+// Trova la giornata di una partita dato il suo eventId
+function findGiornata(eventId) {
+  for (const [gId, matches] of Object.entries(MATCHES)) {
+    if (matches.find(m => m.eventId === eventId)) return gId;
+  }
+  return null;
+}
+
+// Restituisce tutte le partite attualmente in corso
+// (tra kickoff e kickoff + 130 minuti come margine)
+function getActiveMatches(nowMs) {
+  const active = [];
+  for (const [gId, matches] of Object.entries(MATCHES)) {
+    for (const match of matches) {
+      if (!match.eventId || !match.kickoff) continue;
+      const ko = new Date(match.kickoff).getTime();
+      const end = ko + 130 * 60 * 1000; // 130 min dopo il kickoff
+      if (nowMs >= ko && nowMs <= end) {
+        active.push({ ...match, giornata: gId });
+      }
+    }
+  }
+  return active;
+}
+
+// Mappa posizione Sofascore → P/D/C/A
+function mapPosition(pos) {
+  if (!pos) return "C";
+  const p = pos.toUpperCase();
+  if (["G","GK","GOALKEEPER"].includes(p)) return "P";
+  if (["D","DEFENDER","DC","DL","DR","WB","DM"].includes(p)) return "D";
+  if (["M","MIDFIELDER","MC","ML","MR","AM"].includes(p)) return "C";
+  if (["F","FORWARD","ATTACKER","ST","SS","LW","RW"].includes(p)) return "A";
+  return "C";
+}
+
+// Chiama Sofascore e restituisce i lineups con ratings
+function fetchLineups(eventId) {
+  return new Promise((resolve, reject) => {
+    const options = {
+      hostname: "api.sofascore.com",
+      path: `/api/v1/event/${eventId}/lineups`,
+      method: "GET",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "it-IT,it;q=0.9",
+        "Cache-Control": "no-cache",
+        "Referer": "https://www.sofascore.com/",
+        "Origin": "https://www.sofascore.com",
+      },
+    };
+    const req = https.request(options, (res) => {
+      let body = "";
+      res.on("data", chunk => body += chunk);
+      res.on("end", () => {
+        if (res.statusCode !== 200) {
+          reject(new Error(`Sofascore status ${res.statusCode} per eventId ${eventId}`));
+          return;
+        }
+        try { resolve(JSON.parse(body)); }
+        catch { reject(new Error("Risposta non JSON da Sofascore")); }
+      });
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+// Converte i dati Sofascore in { nazione: { nomeGiocatore: { v, sv, source } } }
+function parseLineups(data, match) {
+  const result = {};
+
+  for (const side of ["home", "away"]) {
+    const nazione = match[side];
+    if (!nazione) continue;
+    result[nazione] = {};
+
+    const players = data[side]?.players || [];
+    for (const entry of players) {
+      const p = entry.player;
+      const stats = entry.statistics;
+      const rating = stats?.rating ? Math.round(parseFloat(stats.rating) * 10) / 10 : null;
+      // SV = giocatore in panchina che non è mai entrato
+      const sv = entry.substitute === true && !(stats?.minutesPlayed > 0);
+
+      if (sv) {
+        result[nazione][p.name] = { sv: true, flags: {}, source: "sofascore" };
+      } else if (rating !== null) {
+        result[nazione][p.name] = { v: rating, sv: false, flags: {}, source: "sofascore" };
+      }
+      // se rating è null e non è SV = non ancora giocato, non scriviamo nulla
+    }
+  }
+  return result;
+}
+
+// Scrive i voti su Firebase preservando i flags già inseriti manualmente
+async function writeVoti(db, giornata, votiNuovi) {
+  for (const [nazione, giocatori] of Object.entries(votiNuovi)) {
+    for (const [nome, dati] of Object.entries(giocatori)) {
+      const path = `global/voti/${nazione}/${giornata}/${nome}`;
+      const ref = db.ref(path);
+      const snap = await ref.once("value");
+      const existing = snap.val() || {};
+
+      // Preserva i flags inseriti a mano, aggiorna solo v/sv/source
+      const updated = {
+        ...dati,
+        flags: existing.flags || {}, // mantieni bonus/malus manuali
+      };
+      await ref.set(updated);
+    }
+  }
+}
+
+// ── HANDLER PRINCIPALE ─────────────────────────────────────
+exports.handler = async function () {
+  const now = Date.now();
+  const activeMatches = getActiveMatches(now);
+
+  if (activeMatches.length === 0) {
+    console.log(`[poller] Nessuna partita in corso alle ${new Date(now).toISOString()}`);
+    return { statusCode: 200, body: "Nessuna partita in corso" };
+  }
+
+  console.log(`[poller] ${activeMatches.length} partite in corso: ${activeMatches.map(m => `${m.home}-${m.away}`).join(", ")}`);
+
+  let db;
+  try {
+    db = getFirebase();
+  } catch (err) {
+    console.error("[poller] Errore init Firebase:", err.message);
+    return { statusCode: 500, body: "Errore Firebase init" };
+  }
+
+  const results = [];
+  for (const match of activeMatches) {
+    try {
+      const data = await fetchLineups(match.eventId);
+      const voti = parseLineups(data, match);
+      await writeVoti(db, match.giornata, voti);
+      results.push(`✓ ${match.home}-${match.away} (G${match.giornata})`);
+      console.log(`[poller] ✓ Voti scritti per ${match.home}-${match.away}`);
+    } catch (err) {
+      results.push(`✗ ${match.home}-${match.away}: ${err.message}`);
+      console.error(`[poller] ✗ Errore per ${match.home}-${match.away}:`, err.message);
+    }
+  }
+
+  return {
+    statusCode: 200,
+    body: results.join("\n"),
+  };
+};

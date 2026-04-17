@@ -2137,7 +2137,23 @@ function renderSuperadminPage() {
         <div id="superGiocatoriPreview" style="margin-top:12px"></div>
       </div>
       <div class="admin-card" style="grid-column:1/-1">
-        <h3>📋 Voti Squadre</h3>
+        <h3>🔴 Partite Live – Voti Sofascore</h3>
+        <p class="hint">Il poller aggiorna i voti automaticamente ogni 5 minuti durante le partite. Qui puoi vedere lo stato e forzare un aggiornamento manuale per singola partita.</p>
+        <div class="field-group" style="margin-bottom:12px">
+          <label>Giornata</label>
+          <select id="superLiveGiornata">
+            <option value="1">Giornata 1</option><option value="2">Giornata 2</option>
+            <option value="3">Giornata 3</option><option value="4">Sedicesimi</option>
+            <option value="5">Ottavi</option><option value="6">Quarti</option>
+            <option value="7">Semifinali</option><option value="8">Finale</option>
+          </select>
+        </div>
+        <div id="superMatchList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:8px"></div>
+        <p class="hint" id="superLiveEmpty" style="display:none">Nessuna partita configurata per questa giornata.</p>
+      </div>
+      <div class="admin-card" style="grid-column:1/-1">
+        <h3>📋 Voti Squadre – Modifica Manuale</h3>
+        <p class="hint">Usa questa sezione per correggere voti o aggiungere bonus/malus. I voti con fonte Sofascore sono indicati con 🔴.</p>
         <div class="voti-controls" style="margin-bottom:16px">
           <div class="filter-item"><label>Squadra</label><select id="superSelectSquadra"></select></div>
           <div class="filter-item"><label>Giornata</label>
@@ -2193,6 +2209,12 @@ function renderSuperadminPage() {
   sel.addEventListener("change", renderSuperVotiTable);
   document.getElementById("superSelectGiornata")?.addEventListener("change", renderSuperVotiTable);
   document.getElementById("superBtnSalvaVoti")?.addEventListener("click", saveSuperVoti);
+
+  // ── LIVE PARTITE ─────────────────────────────────────────────
+  renderSuperMatchList(globalState.giornataCorrente || "1");
+  document.getElementById("superLiveGiornata")?.addEventListener("change", function() {
+    renderSuperMatchList(this.value);
+  });
 
   // ── DATABASE GIOCATORI ───────────────────────────────────────
   let _giocatoriParsed = null;
@@ -2277,6 +2299,142 @@ function renderSuperadminPage() {
 }
 
 
+// ── LIVE MATCH STATUS ────────────────────────────────────────
+
+function getMatchStatus(kickoffISO) {
+  const now = Date.now();
+  const ko  = new Date(kickoffISO).getTime();
+  const end = ko + 130 * 60 * 1000; // 130 min finestra
+  const finalized = ko + 180 * 60 * 1000; // 3h dopo = dati stabili
+  if (now < ko)        return { label: "In programma", cls: "match-status-upcoming", icon: "🕐" };
+  if (now <= end)      return { label: "IN CORSO 🔴",  cls: "match-status-live",     icon: "🔴" };
+  if (now <= finalized)return { label: "Appena finita",cls: "match-status-recent",   icon: "✅" };
+  return                      { label: "Conclusa",     cls: "match-status-done",     icon: "✔️" };
+}
+
+function formatKickoff(kickoffISO) {
+  const d = new Date(kickoffISO);
+  return d.toLocaleString("it-IT", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) + " UTC";
+}
+
+function renderSuperMatchList(gId) {
+  const listEl = document.getElementById("superMatchList");
+  const emptyEl = document.getElementById("superLiveEmpty");
+  if (!listEl) return;
+
+  const matches = (typeof MATCHES !== "undefined" ? MATCHES : {})[gId] || [];
+  if (!matches.length) {
+    listEl.innerHTML = "";
+    if (emptyEl) emptyEl.style.display = "";
+    return;
+  }
+  if (emptyEl) emptyEl.style.display = "none";
+
+  listEl.innerHTML = matches.map(m => {
+    const st = getMatchStatus(m.kickoff);
+    const ko = formatKickoff(m.kickoff);
+    // Controlla se ci sono già voti in Firebase per questa partita
+    const homeVoti = globalState.voti[m.home]?.[gId] || {};
+    const awayVoti = globalState.voti[m.away]?.[gId] || {};
+    const homeCount = Object.values(homeVoti).filter(v => v.source === "sofascore").length;
+    const awayCount = Object.values(awayVoti).filter(v => v.source === "sofascore").length;
+    const hasData   = homeCount > 0 || awayCount > 0;
+
+    return `<div class="match-live-card ${st.cls}">
+      <div class="match-live-header">
+        <span class="match-live-teams">${m.home} <span style="color:var(--text2)">vs</span> ${m.away}</span>
+        <span class="match-live-badge">${st.icon} ${st.label}</span>
+      </div>
+      <div class="match-live-ko">⏱ ${ko}</div>
+      <div class="match-live-data">
+        ${hasData
+          ? `<span style="color:var(--green);font-size:12px">✓ ${homeCount} voti ${m.home} · ${awayCount} voti ${m.away}</span>`
+          : `<span style="color:var(--text2);font-size:12px">Nessun voto ancora importato</span>`}
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn-primary" style="font-size:12px;padding:5px 12px"
+          data-import-eid="${m.eventId}" data-import-home="${m.home}" data-import-away="${m.away}" data-import-gid="${gId}">
+          ⬇️ Importa ora
+        </button>
+        <button class="btn-sec" style="font-size:12px;padding:5px 12px"
+          data-view-naz="${m.home}" data-view-gid="${gId}">
+          👁 ${m.home}
+        </button>
+        <button class="btn-sec" style="font-size:12px;padding:5px 12px"
+          data-view-naz="${m.away}" data-view-gid="${gId}">
+          👁 ${m.away}
+        </button>
+      </div>
+    </div>`;
+  }).join("");
+
+  // Bind import buttons
+  listEl.querySelectorAll("[data-import-eid]").forEach(btn => {
+    btn.addEventListener("click", async function() {
+      const eid  = this.dataset.importEid;
+      const home = this.dataset.importHome;
+      const away = this.dataset.importAway;
+      const gid  = this.dataset.importGid;
+      await importFromSofascore(eid, home, away, gid, this);
+    });
+  });
+
+  // Bind view buttons → apre la tabella manuale sotto
+  listEl.querySelectorAll("[data-view-naz]").forEach(btn => {
+    btn.addEventListener("click", function() {
+      const naz = this.dataset.viewNaz;
+      const gid = this.dataset.viewGid;
+      const selNaz = document.getElementById("superSelectSquadra");
+      const selGid = document.getElementById("superSelectGiornata");
+      if (selNaz) selNaz.value = naz;
+      if (selGid) selGid.value = gid;
+      renderSuperVotiTable();
+      document.getElementById("superVotiTable")?.scrollIntoView({ behavior:"smooth", block:"start" });
+    });
+  });
+}
+
+async function importFromSofascore(eventId, home, away, gId, btnEl) {
+  const origText = btnEl.textContent;
+  btnEl.disabled = true;
+  btnEl.textContent = "⏳ Importo...";
+
+  try {
+    const res = await fetch(`/.netlify/functions/sofascore-proxy?eventId=${eventId}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `HTTP ${res.status}`);
+    }
+    const data = await res.json();
+
+    // Scrivi su globalState i voti per home e away
+    let countHome = 0, countAway = 0;
+    for (const [side, nazione] of [["home", home], ["away", away]]) {
+      const players = data[side] || [];
+      if (!globalState.voti[nazione]) globalState.voti[nazione] = {};
+      if (!globalState.voti[nazione][gId]) globalState.voti[nazione][gId] = {};
+      for (const p of players) {
+        const existing = globalState.voti[nazione][gId][p.name] || {};
+        if (p.didNotPlay || p.minutesPlayed === 0 && p.rating === null) {
+          globalState.voti[nazione][gId][p.name] = { sv: true, flags: existing.flags || {}, source: "sofascore" };
+        } else if (p.rating !== null) {
+          globalState.voti[nazione][gId][p.name] = { v: p.rating, sv: false, flags: existing.flags || {}, source: "sofascore" };
+          if (side === "home") countHome++; else countAway++;
+        }
+      }
+    }
+    saveGlobalState();
+    toast(`✓ Importati: ${countHome} voti ${home} · ${countAway} voti ${away}`);
+    renderSuperMatchList(gId);
+
+  } catch(err) {
+    toast(`❌ Errore import: ${err.message}`, true);
+  } finally {
+    btnEl.disabled = false;
+    btnEl.textContent = origText;
+  }
+}
+
 function renderSuperVotiTable() {
   const naz = document.getElementById("superSelectSquadra")?.value;
   const gId = document.getElementById("superSelectGiornata")?.value;
@@ -2300,13 +2458,14 @@ function renderSuperVotiTable() {
     const isSV = !!entry.sv; const v = entry.v !== undefined ? entry.v : "";
     const flags = entry.flags || {}; const bns = calcFlagsBonus(flags, g.ruolo);
     const tot = isSV ? 0 : (parseFloat(v) || 0) + bns;
+    const fromSofa = entry.source === "sofascore";
     const fd = getFlagsForRuolo(g.ruolo);
     const fh = fd.map(f => {
       const val = flags[f.key];
       if (f.multi) { const cnt = val || 0; return `<span class="flag-multi-wrap ${f.cls}${cnt > 0 ? " active" : ""}" data-flag="${f.key}" data-nome="${g.nome}"><button class="flag-multi-dec" data-flag="${f.key}" data-nome="${g.nome}" ${cnt === 0 ? "disabled" : ""}>−</button><span class="flag-multi-label">${f.label.split(" ")[0]} <span class="flag-multi-count">${cnt}</span></span><button class="flag-multi-inc" data-flag="${f.key}" data-nome="${g.nome}">+</button></span>`; }
       return `<button class="flag-btn ${f.cls}${val ? " active" : ""}" data-flag="${f.key}" data-multi="false" data-nome="${g.nome}">${f.label}</button>`;
     }).join("");
-    return `<tr data-nome="${g.nome}" data-ruolo="${g.ruolo}"><td><span class="ruolo-badge ruolo-${g.ruolo}">${g.ruolo}</span></td><td style="font-weight:600">${g.nome}</td><td class="center"><input type="number" class="inp-v" data-nome="${g.nome}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV ? "disabled style='opacity:.4'" : ""}><button class="sv-btn${isSV ? " active" : ""}" data-nome="${g.nome}">SV</button></td><td><div class="flags-wrap">${fh}</div></td><td class="center"><span class="totale-voto-cell${tot < 0 ? " totale-voto-neg" : ""}" id="svtot_${safeId(g.nome)}">${isSV ? "SV" : v !== "" ? tot.toFixed(1) : "–"}</span></td><td class="center"><button class="btn-icon" data-svdel="${g.nome}" style="color:var(--orange)">✕</button></td></tr>`;
+    return `<tr data-nome="${g.nome}" data-ruolo="${g.ruolo}"><td><span class="ruolo-badge ruolo-${g.ruolo}">${g.ruolo}</span></td><td style="font-weight:600">${fromSofa ? '<span title="Voto Sofascore" style="font-size:10px;margin-right:4px">🔴</span>' : ""}${g.nome}</td><td class="center"><input type="number" class="inp-v" data-nome="${g.nome}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV ? "disabled style='opacity:.4'" : ""}><button class="sv-btn${isSV ? " active" : ""}" data-nome="${g.nome}">SV</button></td><td><div class="flags-wrap">${fh}</div></td><td class="center"><span class="totale-voto-cell${tot < 0 ? " totale-voto-neg" : ""}" id="svtot_${safeId(g.nome)}">${isSV ? "SV" : v !== "" ? tot.toFixed(1) : "–"}</span></td><td class="center"><button class="btn-icon" data-svdel="${g.nome}" style="color:var(--orange)">✕</button></td></tr>`;
   }).join("");
   wrap.innerHTML = `<table class="voti-table"><thead><tr><th>R.</th><th>Giocatore</th><th class="center">Voto</th><th>Bonus/Malus</th><th class="center">Tot</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
   function updTot(row) {

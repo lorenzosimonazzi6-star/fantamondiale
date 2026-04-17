@@ -94,7 +94,7 @@ const MATCHES = {
 const GIORNATE_ELIMINATORIE = ["4","5","6","7","8"];
 const FINESTRA_GIRONI_MS    = 120 * 60 * 1000; // 120 min
 const FINESTRA_ELIM_MS      = 165 * 60 * 1000; // 165 min
-const POLLING_INTERVAL_MS   = 15 * 60 * 1000;  // 15 min — rate limit RapidAPI
+const POLLING_INTERVAL_MS   = 5 * 60 * 1000;   // 5 min — piano pro RapidAPI 10k chiamate/mese (4062 totali mondiale)
 
 // ── FIREBASE ADMIN INIT ────────────────────────────────────
 let firebaseApp;
@@ -152,11 +152,11 @@ function mapPosition(pos) {
   return "C";
 }
 
-function fetchRapidAPI(matchId) {
+function fetchRapidAPI(path) {
   return new Promise((resolve, reject) => {
     const options = {
       hostname: "sofascore.p.rapidapi.com",
-      path: `/matches/get-lineups?matchId=${matchId}`,
+      path,
       method: "GET",
       headers: {
         "x-rapidapi-host": "sofascore.p.rapidapi.com",
@@ -183,49 +183,70 @@ function fetchRapidAPI(matchId) {
   });
 }
 
-// Estrae flags (bonus/malus) dalle statistiche grezze Sofascore
-function extractFlags(stats, ruolo, goalsAgainst) {
-  if (!stats) return {};
+// Costruisce mappa cartellini e rigori dagli incidents
+function parseCardsFromIncidents(incidents) {
+  const cards = {};
+  const penaltyScored = {};
+  for (const inc of (incidents.incidents || [])) {
+    if (inc.incidentType === "card" && inc.player) {
+      const name = inc.player.name;
+      if (!cards[name]) cards[name] = { amm: false, esp: false };
+      if (inc.incidentClass === "yellow") {
+        cards[name].amm = true;
+      } else if (inc.incidentClass === "red" || inc.incidentClass === "yellowRed") {
+        cards[name].esp = true;
+        cards[name].amm = false;
+      }
+    }
+    if (inc.incidentType === "goal" && inc.incidentClass === "penalty" && inc.player) {
+      penaltyScored[inc.player.name] = (penaltyScored[inc.player.name] || 0) + 1;
+    }
+  }
+  return { cards, penaltyScored };
+}
+
+function extractFlags(stats, ruolo, goalsAgainst, goalsAgainstPenalty, cardInfo) {
   const flags = {};
-
-  // Gol (multi) — tutti i ruoli
-  if (stats.goals > 0) flags.gol = stats.goals;
-
-  // Assist (multi) — tutti i ruoli
-  if (stats.goalAssist > 0) flags.assist = stats.goalAssist;
-
-  // Solo portiere
+  if ((stats?.goals || 0) > 0) flags.gol = stats.goals;
+  if ((stats?.goalAssist || 0) > 0) flags.assist = stats.goalAssist;
+  if ((stats?.ownGoals || 0) > 0) flags.aut = stats.ownGoals;
   if (ruolo === "P") {
-    // Rigore parato (multi)
-    if (stats.penaltySave > 0) flags.rigpar = stats.penaltySave;
-    // Porta inviolata: giocato >=90 min e 0 gol subiti
-    if (stats.minutesPlayed >= 90 && goalsAgainst === 0) flags.pi = 1;
-    // Gol subiti (multi)
+    const faced = stats?.penaltyFaced || 0;
+    const rigPar = Math.max(0, faced - (goalsAgainstPenalty || 0));
+    if (rigPar > 0) flags.rigpar = rigPar;
+    if ((stats?.minutesPlayed || 0) >= 90 && goalsAgainst === 0) flags.pi = 1;
     if (goalsAgainst > 0) flags.gs = goalsAgainst;
   }
-
-  // Malus — tutti i ruoli
-  if (stats.yellowCards > 0) flags.amm = true;
-  if (stats.redCards > 0 || stats.yellowRedCards > 0) flags.esp = true;
-  if (stats.ownGoals > 0) flags.aut = stats.ownGoals;
-  if (stats.penaltyMiss > 0) flags.rig = true;
-
+  // Cartellini da incidents (affidabili)
+  if (cardInfo?.amm) flags.amm = true;
+  if (cardInfo?.esp) flags.esp = true;
+  if ((stats?.penaltyMiss || 0) > 0) flags.rig = true;
   return flags;
 }
 
-function parseLineups(data, match) {
+async function parseLineups(lineups, incidents, match) {
   const result = {};
+  const { cards, penaltyScored } = parseCardsFromIncidents(incidents);
 
-  // Calcola gol segnati per porta inviolata e gol subiti portiere
-  const goalsHome = (data.home?.players || [])
-    .reduce((sum, e) => sum + (e.statistics?.goals || 0), 0);
-  const goalsAway = (data.away?.players || [])
-    .reduce((sum, e) => sum + (e.statistics?.goals || 0), 0);
+  const goalsHome = (lineups.home?.players || [])
+    .reduce((s, e) => s + (e.statistics?.goals || 0), 0)
+    + (lineups.away?.players || []).reduce((s, e) => s + (e.statistics?.ownGoals || 0), 0);
+  const goalsAway = (lineups.away?.players || [])
+    .reduce((s, e) => s + (e.statistics?.goals || 0), 0)
+    + (lineups.home?.players || []).reduce((s, e) => s + (e.statistics?.ownGoals || 0), 0);
+
+  const penaltyAgainstHome = Object.entries(penaltyScored)
+    .filter(([name]) => (lineups.away?.players || []).some(e => e.player.name === name))
+    .reduce((s, [,v]) => s + v, 0);
+  const penaltyAgainstAway = Object.entries(penaltyScored)
+    .filter(([name]) => (lineups.home?.players || []).some(e => e.player.name === name))
+    .reduce((s, [,v]) => s + v, 0);
 
   for (const [side, nazione] of [["home", match.home], ["away", match.away]]) {
     result[nazione] = {};
-    const goalsAgainst = side === "home" ? goalsAway : goalsHome;
-    const players = data[side]?.players || [];
+    const goalsAgainst   = side === "home" ? goalsAway : goalsHome;
+    const penaltyAgainst = side === "home" ? penaltyAgainstHome : penaltyAgainstAway;
+    const players = lineups[side]?.players || [];
 
     for (const entry of players) {
       const p      = entry.player;
@@ -233,7 +254,7 @@ function parseLineups(data, match) {
       const ruolo  = mapPosition(entry.position || p.position);
       const rating = stats?.rating ? Math.round(parseFloat(stats.rating) * 10) / 10 : null;
       const sv     = entry.substitute === true && !(stats?.minutesPlayed > 0);
-      const flags  = extractFlags(stats, ruolo, goalsAgainst);
+      const flags  = extractFlags(stats, ruolo, goalsAgainst, penaltyAgainst, cards[p.name]);
 
       if (sv) {
         result[nazione][p.name] = { sv: true, flags, source: "sofascore" };
@@ -300,8 +321,11 @@ exports.handler = async function () {
     }
 
     try {
-      const data  = await fetchRapidAPI(match.eventId);
-      const voti  = parseLineups(data, match);
+      const [lineups, incidents] = await Promise.all([
+        fetchRapidAPI(`/matches/get-lineups?matchId=${match.eventId}`),
+        fetchRapidAPI(`/matches/get-incidents?matchId=${match.eventId}`),
+      ]);
+      const voti = await parseLineups(lineups, incidents, match);
       await writeVoti(db, match.giornata, voti);
       const nHome = Object.keys(voti[match.home] || {}).length;
       const nAway = Object.keys(voti[match.away] || {}).length;

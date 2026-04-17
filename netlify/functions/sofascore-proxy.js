@@ -7,8 +7,13 @@ exports.handler = async function (event) {
   }
 
   try {
-    const data   = await fetchRapidAPI(eventId);
-    const result = parseLineups(data);
+    // Chiamate parallele a lineups e incidents
+    const [lineups, incidents] = await Promise.all([
+      fetchRapidAPI(`/matches/get-lineups?matchId=${eventId}`),
+      fetchRapidAPI(`/matches/get-incidents?matchId=${eventId}`),
+    ]);
+
+    const result = parseLineupsWithIncidents(lineups, incidents);
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
@@ -19,7 +24,7 @@ exports.handler = async function (event) {
       return {
         statusCode: 200,
         headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
-        body: JSON.stringify({ home: [], away: [], unavailable: true, reason: "Dati non ancora disponibili" }),
+        body: JSON.stringify({ home: [], away: [], unavailable: true }),
       };
     }
     return {
@@ -30,11 +35,11 @@ exports.handler = async function (event) {
   }
 };
 
-function fetchRapidAPI(matchId) {
+function fetchRapidAPI(path) {
   return new Promise((resolve, reject) => {
     const options = {
       hostname: "sofascore.p.rapidapi.com",
-      path: `/matches/get-lineups?matchId=${matchId}`,
+      path,
       method: "GET",
       headers: {
         "x-rapidapi-host": "sofascore.p.rapidapi.com",
@@ -47,13 +52,13 @@ function fetchRapidAPI(matchId) {
       res.on("end", () => {
         const raw = Buffer.concat(chunks).toString("utf-8");
         if (res.statusCode !== 200) {
-          const err = new Error(`RapidAPI status ${res.statusCode}: ${raw.slice(0, 200)}`);
+          const err = new Error(`RapidAPI ${res.statusCode} on ${path}`);
           err.status = res.statusCode;
           reject(err);
           return;
         }
         try { resolve(JSON.parse(raw)); }
-        catch { reject(new Error("Risposta non JSON da RapidAPI")); }
+        catch { reject(new Error("Risposta non JSON")); }
       });
     });
     req.on("error", reject);
@@ -71,75 +76,110 @@ function mapPosition(pos) {
   return "C";
 }
 
-// Estrae i flags (bonus/malus) dalle statistiche grezze di Sofascore
-function extractFlags(stats, ruolo, goalsAgainst) {
-  if (!stats) return {};
+// Costruisce una mappa { nomeGiocatore: { amm, esp, rig } } dagli incidents
+function parseCardsFromIncidents(incidents) {
+  const cards = {}; // { playerName: { amm: bool, esp: bool } }
+  const penaltySaved = {}; // { portiereName: count }
+  const penaltyScored = {}; // { calciatoreName: bool } — per dedurre rigore segnato (portiere non ha parato)
+
+  for (const inc of (incidents.incidents || [])) {
+    // Cartellini
+    if (inc.incidentType === "card" && inc.player) {
+      const name = inc.player.name;
+      if (!cards[name]) cards[name] = { amm: false, esp: false };
+      if (inc.incidentClass === "yellow") {
+        cards[name].amm = true;
+      } else if (inc.incidentClass === "red" || inc.incidentClass === "yellowRed") {
+        cards[name].esp = true;
+        cards[name].amm = false; // il rosso include già il giallo
+      }
+    }
+
+    // Gol da rigore — per sapere se il portiere ha subito un rigore
+    if (inc.incidentType === "goal" && inc.incidentClass === "penalty" && inc.player) {
+      penaltyScored[inc.player.name] = (penaltyScored[inc.player.name] || 0) + 1;
+    }
+
+    // Rigore parato: se il portiere ha penaltyFaced ma non c'è gol da rigore corrispondente
+    // Lo gestiamo nel parseLineups confrontando penaltyFaced con i gol da rigore subiti
+  }
+
+  return { cards, penaltyScored };
+}
+
+// Calcola rigori parati per portiere: penaltyFaced - rigori segnati contro di lui
+function calcPenaltySaved(stats, goalsAgainstPenalty) {
+  const faced = stats?.penaltyFaced || 0;
+  return Math.max(0, faced - goalsAgainstPenalty);
+}
+
+function extractFlags(stats, ruolo, goalsAgainst, goalsAgainstPenalty, cardInfo) {
   const flags = {};
 
-  // ── BONUS ──────────────────────────────────────────────
   // Gol (multi) — tutti i ruoli
-  if (stats.goals > 0)
-    flags.gol = stats.goals;
+  if ((stats?.goals || 0) > 0) flags.gol = stats.goals;
 
   // Assist (multi) — tutti i ruoli
-  if (stats.goalAssist > 0)
-    flags.assist = stats.goalAssist;
+  if ((stats?.goalAssist || 0) > 0) flags.assist = stats.goalAssist;
+
+  // Autogol (multi) — tutti i ruoli
+  if ((stats?.ownGoals || 0) > 0) flags.aut = stats.ownGoals;
 
   // Solo portiere
   if (ruolo === "P") {
-    // Rigore parato (multi)
-    if (stats.penaltySave > 0)
-      flags.rigpar = stats.penaltySave;
+    // Rigori parati (multi) — deducibile da penaltyFaced - rigori segnati contro
+    const rigPar = calcPenaltySaved(stats, goalsAgainstPenalty);
+    if (rigPar > 0) flags.rigpar = rigPar;
 
-    // Porta inviolata: portiere ha giocato >=90 min e la squadra avversaria ha segnato 0
-    if (stats.minutesPlayed >= 90 && goalsAgainst === 0)
-      flags.pi = 1;
+    // Porta inviolata
+    if ((stats?.minutesPlayed || 0) >= 90 && goalsAgainst === 0) flags.pi = 1;
 
-    // Gol subiti (multi) — deducibile dai gol avversari
-    if (goalsAgainst > 0)
-      flags.gs = goalsAgainst;
+    // Gol subiti (multi)
+    if (goalsAgainst > 0) flags.gs = goalsAgainst;
   }
 
-  // ── MALUS ──────────────────────────────────────────────
-  // Ammonizione (singolo)
-  if (stats.yellowCards > 0)
-    flags.amm = true;
+  // Cartellini dagli incidents (più affidabili delle stats)
+  if (cardInfo?.amm) flags.amm = true;
+  if (cardInfo?.esp) flags.esp = true;
 
-  // Espulsione (singolo) — rosso diretto o doppio giallo
-  if (stats.redCards > 0 || stats.yellowRedCards > 0)
-    flags.esp = true;
-
-  // Autogol (multi)
-  if (stats.ownGoals > 0)
-    flags.aut = stats.ownGoals;
-
-  // Rigore sbagliato (singolo)
-  if (stats.penaltyMiss > 0)
-    flags.rig = true;
+  // Rigore sbagliato — da penaltyMiss nelle stats (non negli incidents)
+  if ((stats?.penaltyMiss || 0) > 0) flags.rig = true;
 
   return flags;
 }
 
-function parseLineups(data) {
+function parseLineupsWithIncidents(lineups, incidents) {
   const result = { home: [], away: [] };
+  const { cards, penaltyScored } = parseCardsFromIncidents(incidents);
 
-  // Calcola gol segnati da ciascuna squadra per porta inviolata e gol subiti
-  const goalsHome = (data.home?.players || [])
-    .reduce((sum, e) => sum + (e.statistics?.goals || 0), 0);
-  const goalsAway = (data.away?.players || [])
-    .reduce((sum, e) => sum + (e.statistics?.goals || 0), 0);
+  // Gol totali per squadra (inclusi autogol)
+  const goalsHome = (lineups.home?.players || [])
+    .reduce((s, e) => s + (e.statistics?.goals || 0), 0)
+    + (lineups.away?.players || []).reduce((s, e) => s + (e.statistics?.ownGoals || 0), 0);
+  const goalsAway = (lineups.away?.players || [])
+    .reduce((s, e) => s + (e.statistics?.goals || 0), 0)
+    + (lineups.home?.players || []).reduce((s, e) => s + (e.statistics?.ownGoals || 0), 0);
+
+  // Rigori segnati contro ciascuna squadra
+  const penaltyAgainstHome = Object.entries(penaltyScored)
+    .filter(([name]) => (lineups.away?.players || []).some(e => e.player.name === name))
+    .reduce((s, [,v]) => s + v, 0);
+  const penaltyAgainstAway = Object.entries(penaltyScored)
+    .filter(([name]) => (lineups.home?.players || []).some(e => e.player.name === name))
+    .reduce((s, [,v]) => s + v, 0);
 
   for (const side of ["home", "away"]) {
-    const goalsAgainst = side === "home" ? goalsAway : goalsHome;
-    const players = data[side]?.players || [];
+    const goalsAgainst      = side === "home" ? goalsAway : goalsHome;
+    const penaltyAgainst    = side === "home" ? penaltyAgainstHome : penaltyAgainstAway;
+    const players = lineups[side]?.players || [];
 
     for (const entry of players) {
       const p      = entry.player;
       const stats  = entry.statistics;
       const ruolo  = mapPosition(entry.position || p.position);
       const rating = stats?.rating ? Math.round(parseFloat(stats.rating) * 10) / 10 : null;
-      const didNotPlay = entry.substitute === true && !(stats?.minutesPlayed > 0);
-      const flags  = extractFlags(stats, ruolo, goalsAgainst);
+      const sv     = entry.substitute === true && !(stats?.minutesPlayed > 0);
+      const flags  = extractFlags(stats, ruolo, goalsAgainst, penaltyAgainst, cards[p.name]);
 
       result[side].push({
         id: p.id,
@@ -148,7 +188,7 @@ function parseLineups(data) {
         position: ruolo,
         rating,
         flags,
-        didNotPlay,
+        didNotPlay: sv,
         minutesPlayed: stats?.minutesPlayed || 0,
       });
     }

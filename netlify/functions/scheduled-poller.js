@@ -1,100 +1,114 @@
 // ============================================================
 // FANTAMONDIALE 2026 — scheduled-poller.js
 // Netlify Scheduled Function — cron ogni 5 min
-// Chiama RapidAPI ogni 15 min per partita attiva
+// Chiama RapidAPI ogni 5 min per partita attiva
+// Budget: ~4062 chiamate totali mondiale (giugno+luglio su 10k/mese)
 // ============================================================
 
 const https = require("https");
 const admin = require("firebase-admin");
 
 // ── MATCHES ────────────────────────────────────────────────
+// Formato kickoff: ISO 8601 UTC
+// eventId: trovalo su sofascore.com → URL della partita → ultimo numero
 const MATCHES = {
+  // ── GIRONE 1 ─────────────────────────────────────────────
   "1": [
-    { eventId: "15186710", home: "Messico",          away: "Sudafrica",       kickoff: "2026-06-11T21:00:00Z" },
-    { eventId: "15186720", home: "Corea del Sud",    away: "Repubblica Ceca", kickoff: "2026-06-12T04:00:00Z" },
-    { eventId: "15186836", home: "Canada",           away: "Bosnia",          kickoff: "2026-06-12T21:00:00Z" },
-    { eventId: "15186873", home: "USA",              away: "Paraguay",        kickoff: "2026-06-13T03:00:00Z" },
-    { eventId: "15186526", home: "Qatar",            away: "Svizzera",        kickoff: "2026-06-13T21:00:00Z" },
-    { eventId: "15186850", home: "Brasile",          away: "Marocco",         kickoff: "2026-06-14T00:00:00Z" },
-    { eventId: "15186853", home: "Haiti",            away: "Scozia",          kickoff: "2026-06-14T03:00:00Z" },
-    { eventId: "15186874", home: "Australia",        away: "Turchia",         kickoff: "2026-06-14T06:00:00Z" },
-    { eventId: "15186899", home: "Germania",         away: "Curacao",         kickoff: "2026-06-14T19:00:00Z" },
-    { eventId: "15186945", home: "Olanda",           away: "Giappone",        kickoff: "2026-06-14T22:00:00Z" },
-    { eventId: "15186904", home: "Costa d'Avorio",   away: "Ecuador",         kickoff: "2026-06-15T01:00:00Z" },
-    { eventId: "15186951", home: "Svezia",           away: "Tunisia",         kickoff: "2026-06-15T04:00:00Z" },
-    { eventId: "15186783", home: "Spagna",           away: "Capo Verde",      kickoff: "2026-06-15T18:00:00Z" },
-    { eventId: "15186837", home: "Belgio",           away: "Egitto",          kickoff: "2026-06-15T21:00:00Z" },
-    { eventId: "15186811", home: "Arabia Saudita",   away: "Uruguay",         kickoff: "2026-06-16T00:00:00Z" },
-    { eventId: "15186832", home: "Iran",             away: "Nuova Zelanda",   kickoff: "2026-06-16T03:00:00Z" },
-    { eventId: "15186501", home: "Francia",          away: "Senegal",         kickoff: "2026-06-16T21:00:00Z" },
-    { eventId: "15186773", home: "Iraq",             away: "Norvegia",        kickoff: "2026-06-17T00:00:00Z" },
-    { eventId: "15186854", home: "Argentina",        away: "Algeria",         kickoff: "2026-06-17T03:00:00Z" },
-    { eventId: "15186751", home: "Austria",          away: "Giordania",       kickoff: "2026-06-17T06:00:00Z" },
-    { eventId: "15186709", home: "Portogallo",       away: "Congo",           kickoff: "2026-06-17T19:00:00Z" },
-    { eventId: "15186504", home: "Inghilterra",      away: "Croazia",         kickoff: "2026-06-17T22:00:00Z" },
-    { eventId: "15186687", home: "Ghana",            away: "Panama",          kickoff: "2026-06-18T01:00:00Z" },
-    { eventId: "15186722", home: "Uzbekistan",       away: "Colombia",        kickoff: "2026-06-18T04:00:00Z" },
+    { eventId: "15186710", home: "Messico",          away: "Sudafrica",       kickoff: "2026-06-11T19:00:00Z" },
+    { eventId: "15186720", home: "Corea del Sud",    away: "Repubblica Ceca", kickoff: "2026-06-12T02:00:00Z" },
+    { eventId: "15186836", home: "Canada",           away: "Bosnia",          kickoff: "2026-06-12T19:00:00Z" },
+    { eventId: "15186873", home: "USA",              away: "Paraguay",        kickoff: "2026-06-13T01:00:00Z" },
+    { eventId: "15186526", home: "Qatar",            away: "Svizzera",        kickoff: "2026-06-13T19:00:00Z" },
+    { eventId: "15186850", home: "Brasile",          away: "Marocco",         kickoff: "2026-06-13T22:00:00Z" },
+    { eventId: "15186853", home: "Haiti",            away: "Scozia",          kickoff: "2026-06-14T01:00:00Z" },
+    { eventId: "15186874", home: "Australia",        away: "Turchia",         kickoff: "2026-06-14T04:00:00Z" },
+    { eventId: "15186899", home: "Germania",         away: "Curacao",         kickoff: "2026-06-14T17:00:00Z" },
+    { eventId: "15186945", home: "Olanda",           away: "Giappone",        kickoff: "2026-06-14T20:00:00Z" },
+    { eventId: "15186904", home: "Costa d'Avorio",   away: "Ecuador",         kickoff: "2026-06-14T23:00:00Z" },
+    { eventId: "15186951", home: "Svezia",           away: "Tunisia",         kickoff: "2026-06-15T02:00:00Z" },
+    { eventId: "15186783", home: "Spagna",           away: "Capo Verde",      kickoff: "2026-06-15T16:00:00Z" },
+    { eventId: "15186837", home: "Belgio",           away: "Egitto",          kickoff: "2026-06-15T19:00:00Z" },
+    { eventId: "15186811", home: "Arabia Saudita",   away: "Uruguay",         kickoff: "2026-06-15T22:00:00Z" },
+    { eventId: "15186832", home: "Iran",             away: "Nuova Zelanda",   kickoff: "2026-06-16T01:00:00Z" },
+    { eventId: "15186501", home: "Francia",          away: "Senegal",         kickoff: "2026-06-16T19:00:00Z" },
+    { eventId: "15186773", home: "Iraq",             away: "Norvegia",        kickoff: "2026-06-16T22:00:00Z" },
+    { eventId: "15186854", home: "Argentina",        away: "Algeria",         kickoff: "2026-06-17T01:00:00Z" },
+    { eventId: "15186751", home: "Austria",          away: "Giordania",       kickoff: "2026-06-17T04:00:00Z" },
+    { eventId: "15186709", home: "Portogallo",       away: "Congo",           kickoff: "2026-06-17T17:00:00Z" },
+    { eventId: "15186504", home: "Inghilterra",      away: "Croazia",         kickoff: "2026-06-17T20:00:00Z" },
+    { eventId: "15186687", home: "Ghana",            away: "Panama",          kickoff: "2026-06-17T23:00:00Z" },
+    { eventId: "15186722", home: "Uzbekistan",       away: "Colombia",        kickoff: "2026-06-18T02:00:00Z" },
   ],
+
+  // ── GIRONE 2 ─────────────────────────────────────────────
   "2": [
-    { eventId: "15186731", home: "Repubblica Ceca",  away: "Sudafrica",       kickoff: "2026-06-18T18:00:00Z" },
-    { eventId: "15186806", home: "Svizzera",         away: "Bosnia",          kickoff: "2026-06-18T21:00:00Z" },
-    { eventId: "15186798", home: "Canada",           away: "Qatar",           kickoff: "2026-06-19T00:00:00Z" },
-    { eventId: "15186490", home: "Messico",          away: "Corea del Sud",   kickoff: "2026-06-19T03:00:00Z" },
-    { eventId: "15186878", home: "USA",              away: "Australia",       kickoff: "2026-06-19T21:00:00Z" },
-    { eventId: "15186859", home: "Scozia",           away: "Marocco",         kickoff: "2026-06-20T00:00:00Z" },
-    { eventId: "15186856", home: "Brasile",          away: "Haiti",           kickoff: "2026-06-20T02:30:00Z" },
-    { eventId: "15186879", home: "Turchia",          away: "Paraguay",        kickoff: "2026-06-20T05:00:00Z" },
-    { eventId: "15186957", home: "Olanda",           away: "Svezia",          kickoff: "2026-06-20T19:00:00Z" },
-    { eventId: "15186905", home: "Germania",         away: "Costa d'Avorio",  kickoff: "2026-06-20T22:00:00Z" },
-    { eventId: "15186906", home: "Ecuador",          away: "Curacao",         kickoff: "2026-06-21T02:00:00Z" },
-    { eventId: "15186963", home: "Tunisia",          away: "Giappone",        kickoff: "2026-06-21T06:00:00Z" },
-    { eventId: "15186840", home: "Spagna",           away: "Arabia Saudita",  kickoff: "2026-06-21T18:00:00Z" },
-    { eventId: "15186499", home: "Belgio",           away: "Iran",            kickoff: "2026-06-21T21:00:00Z" },
-    { eventId: "15186800", home: "Uruguay",          away: "Capo Verde",      kickoff: "2026-06-22T00:00:00Z" },
-    { eventId: "15186827", home: "Nuova Zelanda",    away: "Egitto",          kickoff: "2026-06-22T03:00:00Z" },
-    { eventId: "15186502", home: "Argentina",        away: "Austria",         kickoff: "2026-06-22T19:00:00Z" },
-    { eventId: "15186769", home: "Francia",          away: "Iraq",            kickoff: "2026-06-22T23:00:00Z" },
-    { eventId: "15186770", home: "Norvegia",         away: "Senegal",         kickoff: "2026-06-23T02:00:00Z" },
-    { eventId: "15186740", home: "Giordania",        away: "Algeria",         kickoff: "2026-06-23T05:00:00Z" },
-    { eventId: "15186858", home: "Portogallo",       away: "Uzbekistan",      kickoff: "2026-06-23T19:00:00Z" },
-    { eventId: "15186672", home: "Inghilterra",      away: "Ghana",           kickoff: "2026-06-23T22:00:00Z" },
-    { eventId: "15186520", home: "Panama",           away: "Croazia",         kickoff: "2026-06-24T01:00:00Z" },
-    { eventId: "15186713", home: "Colombia",         away: "Congo",           kickoff: "2026-06-24T04:00:00Z" },
+    { eventId: "15186731", home: "Repubblica Ceca",  away: "Sudafrica",       kickoff: "2026-06-18T16:00:00Z" },
+    { eventId: "15186806", home: "Svizzera",         away: "Bosnia",          kickoff: "2026-06-18T19:00:00Z" },
+    { eventId: "15186798", home: "Canada",           away: "Qatar",           kickoff: "2026-06-18T22:00:00Z" },
+    { eventId: "15186490", home: "Messico",          away: "Corea del Sud",   kickoff: "2026-06-19T01:00:00Z" },
+    { eventId: "15186878", home: "USA",              away: "Australia",       kickoff: "2026-06-19T19:00:00Z" },
+    { eventId: "15186859", home: "Scozia",           away: "Marocco",         kickoff: "2026-06-19T22:00:00Z" },
+    { eventId: "15186856", home: "Brasile",          away: "Haiti",           kickoff: "2026-06-20T00:30:00Z" },
+    { eventId: "15186879", home: "Turchia",          away: "Paraguay",        kickoff: "2026-06-20T03:00:00Z" },
+    { eventId: "15186957", home: "Olanda",           away: "Svezia",          kickoff: "2026-06-20T17:00:00Z" },
+    { eventId: "15186905", home: "Germania",         away: "Costa d'Avorio",  kickoff: "2026-06-20T20:00:00Z" },
+    { eventId: "15186906", home: "Ecuador",          away: "Curacao",         kickoff: "2026-06-21T00:00:00Z" },
+    { eventId: "15186963", home: "Tunisia",          away: "Giappone",        kickoff: "2026-06-21T04:00:00Z" },
+    { eventId: "15186840", home: "Spagna",           away: "Arabia Saudita",  kickoff: "2026-06-21T16:00:00Z" },
+    { eventId: "15186499", home: "Belgio",           away: "Iran",            kickoff: "2026-06-21T19:00:00Z" },
+    { eventId: "15186800", home: "Uruguay",          away: "Capo Verde",      kickoff: "2026-06-21T22:00:00Z" },
+    { eventId: "15186827", home: "Nuova Zelanda",    away: "Egitto",          kickoff: "2026-06-22T01:00:00Z" },
+    { eventId: "15186502", home: "Argentina",        away: "Austria",         kickoff: "2026-06-22T17:00:00Z" },
+    { eventId: "15186769", home: "Francia",          away: "Iraq",            kickoff: "2026-06-22T21:00:00Z" },
+    { eventId: "15186770", home: "Norvegia",         away: "Senegal",         kickoff: "2026-06-23T00:00:00Z" },
+    { eventId: "15186740", home: "Giordania",        away: "Algeria",         kickoff: "2026-06-23T03:00:00Z" },
+    { eventId: "15186858", home: "Portogallo",       away: "Uzbekistan",      kickoff: "2026-06-23T17:00:00Z" },
+    { eventId: "15186672", home: "Inghilterra",      away: "Ghana",           kickoff: "2026-06-23T20:00:00Z" },
+    { eventId: "15186520", home: "Panama",           away: "Croazia",         kickoff: "2026-06-23T23:00:00Z" },
+    { eventId: "15186713", home: "Colombia",         away: "Congo",           kickoff: "2026-06-24T02:00:00Z" },
   ],
+
+  // ── GIRONE 3 ─────────────────────────────────────────────
   "3": [
-    { eventId: "15186829", home: "Bosnia",           away: "Qatar",           kickoff: "2026-06-24T21:00:00Z" },
-    { eventId: "15186821", home: "Svizzera",         away: "Canada",          kickoff: "2026-06-24T21:00:00Z" },
-    { eventId: "15186864", home: "Marocco",          away: "Haiti",           kickoff: "2026-06-25T00:00:00Z" },
-    { eventId: "15186861", home: "Scozia",           away: "Brasile",         kickoff: "2026-06-25T00:00:00Z" },
-    { eventId: "15186732", home: "Repubblica Ceca",  away: "Messico",         kickoff: "2026-06-25T03:00:00Z" },
-    { eventId: "15186744", home: "Sudafrica",        away: "Corea del Sud",   kickoff: "2026-06-25T03:00:00Z" },
-    { eventId: "15186908", home: "Curacao",          away: "Costa d'Avorio",  kickoff: "2026-06-25T22:00:00Z" },
-    { eventId: "15186907", home: "Ecuador",          away: "Germania",        kickoff: "2026-06-25T22:00:00Z" },
-    { eventId: "15186972", home: "Giappone",         away: "Svezia",          kickoff: "2026-06-26T01:00:00Z" },
-    { eventId: "15186973", home: "Tunisia",          away: "Olanda",          kickoff: "2026-06-26T01:00:00Z" },
-    { eventId: "15186891", home: "Paraguay",         away: "Australia",       kickoff: "2026-06-26T04:00:00Z" },
-    { eventId: "15186887", home: "Turchia",          away: "USA",             kickoff: "2026-06-26T04:00:00Z" },
-    { eventId: "15186537", home: "Norvegia",         away: "Francia",         kickoff: "2026-06-26T21:00:00Z" },
-    { eventId: "15186771", home: "Senegal",          away: "Iraq",            kickoff: "2026-06-26T21:00:00Z" },
-    { eventId: "15186803", home: "Capo Verde",       away: "Arabia Saudita",  kickoff: "2026-06-27T02:00:00Z" },
-    { eventId: "15186841", home: "Uruguay",          away: "Spagna",          kickoff: "2026-06-27T02:00:00Z" },
-    { eventId: "15186828", home: "Egitto",           away: "Iran",            kickoff: "2026-06-27T05:00:00Z" },
-    { eventId: "15186822", home: "Nuova Zelanda",    away: "Belgio",          kickoff: "2026-06-27T05:00:00Z" },
-    { eventId: "15186624", home: "Croazia",          away: "Ghana",           kickoff: "2026-06-27T23:00:00Z" },
-    { eventId: "15186676", home: "Panama",           away: "Inghilterra",     kickoff: "2026-06-27T23:00:00Z" },
-    { eventId: "15186696", home: "Colombia",         away: "Portogallo",      kickoff: "2026-06-28T01:30:00Z" },
-    { eventId: "15186717", home: "Congo",            away: "Uzbekistan",      kickoff: "2026-06-28T01:30:00Z" },
-    { eventId: "15186747", home: "Algeria",          away: "Austria",         kickoff: "2026-06-28T04:00:00Z" },
-    { eventId: "15186734", home: "Giordania",        away: "Argentina",       kickoff: "2026-06-28T04:00:00Z" },
+    { eventId: "15186829", home: "Bosnia",           away: "Qatar",           kickoff: "2026-06-24T19:00:00Z" },
+    { eventId: "15186821", home: "Svizzera",         away: "Canada",          kickoff: "2026-06-24T19:00:00Z" },
+    { eventId: "15186864", home: "Marocco",          away: "Haiti",           kickoff: "2026-06-24T22:00:00Z" },
+    { eventId: "15186861", home: "Scozia",           away: "Brasile",         kickoff: "2026-06-24T22:00:00Z" },
+    { eventId: "15186732", home: "Repubblica Ceca",  away: "Messico",         kickoff: "2026-06-25T01:00:00Z" },
+    { eventId: "15186744", home: "Sudafrica",        away: "Corea del Sud",   kickoff: "2026-06-25T01:00:00Z" },
+    { eventId: "15186908", home: "Curacao",          away: "Costa d'Avorio",  kickoff: "2026-06-25T20:00:00Z" },
+    { eventId: "15186907", home: "Ecuador",          away: "Germania",        kickoff: "2026-06-25T20:00:00Z" },
+    { eventId: "15186972", home: "Giappone",         away: "Svezia",          kickoff: "2026-06-25T23:00:00Z" },
+    { eventId: "15186973", home: "Tunisia",          away: "Olanda",          kickoff: "2026-06-25T23:00:00Z" },
+    { eventId: "15186891", home: "Paraguay",         away: "Australia",       kickoff: "2026-06-26T02:00:00Z" },
+    { eventId: "15186887", home: "Turchia",          away: "USA",             kickoff: "2026-06-26T02:00:00Z" },
+    { eventId: "15186537", home: "Norvegia",         away: "Francia",         kickoff: "2026-06-26T19:00:00Z" },
+    { eventId: "15186771", home: "Senegal",          away: "Iraq",            kickoff: "2026-06-26T19:00:00Z" },
+    { eventId: "15186803", home: "Capo Verde",       away: "Arabia Saudita",  kickoff: "2026-06-27T00:00:00Z" },
+    { eventId: "15186841", home: "Uruguay",          away: "Spagna",          kickoff: "2026-06-27T00:00:00Z" },
+    { eventId: "15186828", home: "Egitto",           away: "Iran",            kickoff: "2026-06-27T03:00:00Z" },
+    { eventId: "15186822", home: "Nuova Zelanda",    away: "Belgio",          kickoff: "2026-06-27T03:00:00Z" },
+    { eventId: "15186624", home: "Croazia",          away: "Ghana",           kickoff: "2026-06-27T21:00:00Z" },
+    { eventId: "15186676", home: "Panama",           away: "Inghilterra",     kickoff: "2026-06-27T21:00:00Z" },
+    { eventId: "15186696", home: "Colombia",         away: "Portogallo",      kickoff: "2026-06-27T23:30:00Z" },
+    { eventId: "15186717", home: "Congo",            away: "Uzbekistan",      kickoff: "2026-06-27T23:30:00Z" },
+    { eventId: "15186747", home: "Algeria",          away: "Austria",         kickoff: "2026-06-28T02:00:00Z" },
+    { eventId: "15186734", home: "Giordania",        away: "Argentina",       kickoff: "2026-06-28T02:00:00Z" },
   ],
-  "4": [], "5": [], "6": [], "7": [], "8": [],
+
+  // ── FASI ELIMINATORIE — da completare quando escono i tabelloni ──
+  "4": [], // Sedicesimi
+  "5": [], // Ottavi
+  "6": [], // Quarti
+  "7": [], // Semifinali
+  "8": [], // Finale
 };
 
-// Fasi eliminatorie (4-8) hanno supplementari possibili → finestra più lunga
-const GIORNATE_ELIMINATORIE = ["4","5","6","7","8"];
+// Fasi eliminatorie hanno supplementari possibili → finestra più lunga
+const GIORNATE_ELIMINATORIE = new Set(["4","5","6","7","8"]);
 const FINESTRA_GIRONI_MS    = 120 * 60 * 1000; // 120 min
-const FINESTRA_ELIM_MS      = 165 * 60 * 1000; // 165 min
-const POLLING_INTERVAL_MS   = 5 * 60 * 1000;   // 5 min — piano pro RapidAPI 10k chiamate/mese (4062 totali mondiale)
+const FINESTRA_ELIM_MS      = 165 * 60 * 1000; // 165 min (supplementari inclusi)
+const POLLING_INTERVAL_MS   =   5 * 60 * 1000; // polling ogni 5 min
 
 // ── FIREBASE ADMIN INIT ────────────────────────────────────
 let firebaseApp;
@@ -111,12 +125,10 @@ function getFirebase() {
 
 // ── HELPERS ────────────────────────────────────────────────
 
-// Restituisce le partite attive considerando la finestra corretta per fase
 function getActiveMatches(nowMs) {
   const active = [];
   for (const [gId, matches] of Object.entries(MATCHES)) {
-    const isElim = GIORNATE_ELIMINATORIE.includes(gId);
-    const finestra = isElim ? FINESTRA_ELIM_MS : FINESTRA_GIRONI_MS;
+    const finestra = GIORNATE_ELIMINATORIE.has(gId) ? FINESTRA_ELIM_MS : FINESTRA_GIRONI_MS;
     for (const match of matches) {
       if (!match.eventId || !match.kickoff) continue;
       const ko  = new Date(match.kickoff).getTime();
@@ -129,10 +141,8 @@ function getActiveMatches(nowMs) {
   return active;
 }
 
-// Controlla se è passato abbastanza tempo dall'ultimo polling per questa partita
-// Usa Firebase per salvare il timestamp dell'ultimo polling
 async function shouldPoll(db, eventId, nowMs) {
-  const ref = db.ref(`pollerState/${eventId}/lastPolled`);
+  const ref  = db.ref(`pollerState/${eventId}/lastPolled`);
   const snap = await ref.once("value");
   const lastPolled = snap.val() || 0;
   if (nowMs - lastPolled >= POLLING_INTERVAL_MS) {
@@ -160,7 +170,7 @@ function fetchRapidAPI(path) {
       method: "GET",
       headers: {
         "x-rapidapi-host": "sofascore.p.rapidapi.com",
-        "x-rapidapi-key": process.env.RAPIDAPI_KEY,
+        "x-rapidapi-key":  process.env.RAPIDAPI_KEY,
       },
     };
     const req = https.request(options, (res) => {
@@ -183,13 +193,15 @@ function fetchRapidAPI(path) {
   });
 }
 
-// Costruisce mappa cartellini e rigori dagli incidents
 function parseCardsFromIncidents(incidents) {
   const cards = {};
   const penaltyScored = {};
-  for (const inc of (incidents.incidents || [])) {
+  const incList = incidents.incidents || [];
+  console.log(`[poller] incidents totali: ${incList.length}`);
+  for (const inc of incList) {
     if (inc.incidentType === "card" && inc.player) {
       const name = inc.player.name;
+      console.log(`[poller] cartellino: ${name} → ${inc.incidentClass}`);
       if (!cards[name]) cards[name] = { amm: false, esp: false };
       if (inc.incidentClass === "yellow") {
         cards[name].amm = true;
@@ -207,20 +219,41 @@ function parseCardsFromIncidents(incidents) {
 
 function extractFlags(stats, ruolo, goalsAgainst, goalsAgainstPenalty, cardInfo) {
   const flags = {};
-  if ((stats?.goals || 0) > 0) flags.gol = stats.goals;
+
+  // Gol — Sofascore può usare "goals" o "goalNormal"
+  const gol = (stats?.goals || 0) + (stats?.goalNormal || 0);
+  if (gol > 0) flags.gol = gol;
+
+  // Assist
   if ((stats?.goalAssist || 0) > 0) flags.assist = stats.goalAssist;
+
+  // Autogol
   if ((stats?.ownGoals || 0) > 0) flags.aut = stats.ownGoals;
-  if (ruolo === "P") {
-    const faced = stats?.penaltyFaced || 0;
-    const rigPar = Math.max(0, faced - (goalsAgainstPenalty || 0));
-    if (rigPar > 0) flags.rigpar = rigPar;
-    if ((stats?.minutesPlayed || 0) >= 90 && goalsAgainst === 0) flags.pi = 1;
-    if (goalsAgainst > 0) flags.gs = goalsAgainst;
-  }
-  // Cartellini da incidents (affidabili)
+
+  // Rigore sbagliato
+  if ((stats?.penaltyMiss || 0) > 0) flags.rig = true;
+
+  // Cartellini (da incidents — più affidabili delle stats)
   if (cardInfo?.amm) flags.amm = true;
   if (cardInfo?.esp) flags.esp = true;
-  if ((stats?.penaltyMiss || 0) > 0) flags.rig = true;
+
+  // Solo portiere
+  if (ruolo === "P") {
+    const minPlayed = stats?.minutesPlayed || 0;
+    const hasPlayed = minPlayed > 0;
+
+    if (hasPlayed) {
+      // Rigore parato: penaltyFaced - rigori segnati contro
+      const faced  = stats?.penaltyFaced || 0;
+      const rigPar = Math.max(0, faced - (goalsAgainstPenalty || 0));
+      if (rigPar > 0) flags.rigpar = rigPar;
+
+      // Porta inviolata e gol subiti
+      if (goalsAgainst === 0) flags.pi = 1;
+      if (goalsAgainst > 0)   flags.gs = goalsAgainst;
+    }
+  }
+
   return flags;
 }
 
@@ -228,13 +261,15 @@ async function parseLineups(lineups, incidents, match) {
   const result = {};
   const { cards, penaltyScored } = parseCardsFromIncidents(incidents);
 
+  // Gol totali per squadra (inclusi autogol avversari)
   const goalsHome = (lineups.home?.players || [])
-    .reduce((s, e) => s + (e.statistics?.goals || 0), 0)
+    .reduce((s, e) => s + (e.statistics?.goals    || 0), 0)
     + (lineups.away?.players || []).reduce((s, e) => s + (e.statistics?.ownGoals || 0), 0);
   const goalsAway = (lineups.away?.players || [])
-    .reduce((s, e) => s + (e.statistics?.goals || 0), 0)
+    .reduce((s, e) => s + (e.statistics?.goals    || 0), 0)
     + (lineups.home?.players || []).reduce((s, e) => s + (e.statistics?.ownGoals || 0), 0);
 
+  // Rigori segnati contro ciascuna squadra
   const penaltyAgainstHome = Object.entries(penaltyScored)
     .filter(([name]) => (lineups.away?.players || []).some(e => e.player.name === name))
     .reduce((s, [,v]) => s + v, 0);
@@ -244,9 +279,14 @@ async function parseLineups(lineups, incidents, match) {
 
   for (const [side, nazione] of [["home", match.home], ["away", match.away]]) {
     result[nazione] = {};
-    const goalsAgainst   = side === "home" ? goalsAway : goalsHome;
+    const goalsAgainst   = side === "home" ? goalsAway  : goalsHome;
     const penaltyAgainst = side === "home" ? penaltyAgainstHome : penaltyAgainstAway;
     const players = lineups[side]?.players || [];
+    console.log(`[poller] ${nazione} — goals against: ${goalsAgainst}, players: ${players.length}`);
+
+    if (players[0]) {
+      console.log(`[poller] sample stats ${players[0].player.name}: ${JSON.stringify(players[0].statistics)}`);
+    }
 
     for (const entry of players) {
       const p      = entry.player;
@@ -255,6 +295,10 @@ async function parseLineups(lineups, incidents, match) {
       const rating = stats?.rating ? Math.round(parseFloat(stats.rating) * 10) / 10 : null;
       const sv     = entry.substitute === true && !(stats?.minutesPlayed > 0);
       const flags  = extractFlags(stats, ruolo, goalsAgainst, penaltyAgainst, cards[p.name]);
+
+      if (Object.keys(flags).length > 0) {
+        console.log(`[poller] flags ${p.name} (${ruolo}): ${JSON.stringify(flags)}`);
+      }
 
       if (sv) {
         result[nazione][p.name] = { sv: true, flags, source: "sofascore" };
@@ -273,20 +317,17 @@ async function writeVoti(db, giornata, votiNuovi) {
       const ref  = db.ref(`global/voti/${nazione}/${giornata}/${nome}`);
       const snap = await ref.once("value");
       const existing = snap.val() || {};
-      // Strategia merge flags:
-      // - Se il voto viene da Sofascore per la prima volta → usa flags automatici
-      // - Se il superadmin ha già modificato manualmente i flags → preserva le sue modifiche
-      const existingFlags = existing.flags || {};
-      const hasManualEdits = existing.source === "sofascore" &&
-        JSON.stringify(existingFlags) !== JSON.stringify(dati.flags || {});
+      // Preserva flags solo se modificati manualmente dal superadmin
+      const useExistingFlags = existing.flags &&
+        Object.keys(existing.flags).length > 0 &&
+        existing.source !== "sofascore";
       writes.push(ref.set({
         ...dati,
-        flags: hasManualEdits ? existingFlags : (dati.flags || {}),
+        flags: useExistingFlags ? existing.flags : (dati.flags || {}),
       }));
     }
   }
   await Promise.all(writes);
-  // Aggiorna _updatedAt così listenGlobal() nel client riceve l'update
   await db.ref("global/_updatedAt").set(Date.now());
 }
 
@@ -312,10 +353,9 @@ exports.handler = async function () {
 
   const results = [];
   for (const match of activeMatches) {
-    // Controlla se sono passati 15 min dall'ultimo polling per questa partita
     const doPoll = await shouldPoll(db, match.eventId, now);
     if (!doPoll) {
-      console.log(`[poller] ⏭ Skip ${match.home}-${match.away} (polling < 15 min fa)`);
+      console.log(`[poller] ⏭ Skip ${match.home}-${match.away} (polling < 5 min fa)`);
       results.push(`⏭ ${match.home}-${match.away}: skipped`);
       continue;
     }

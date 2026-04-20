@@ -107,43 +107,37 @@ function parseCardsFromIncidents(incidents) {
   return { cards, penaltyScored };
 }
 
-// Calcola rigori parati per portiere: penaltyFaced - rigori segnati contro di lui
-function calcPenaltySaved(stats, goalsAgainstPenalty) {
-  const faced = stats?.penaltyFaced || 0;
-  return Math.max(0, faced - goalsAgainstPenalty);
-}
-
 function extractFlags(stats, ruolo, goalsAgainst, goalsAgainstPenalty, cardInfo) {
   const flags = {};
 
-  // Gol (multi) — tutti i ruoli
-  if ((stats?.goals || 0) > 0) flags.gol = stats.goals;
+  // Gol — Sofascore può usare "goals" o "goalNormal"
+  const gol = (stats?.goals || 0) + (stats?.goalNormal || 0);
+  if (gol > 0) flags.gol = gol;
 
-  // Assist (multi) — tutti i ruoli
+  // Assist
   if ((stats?.goalAssist || 0) > 0) flags.assist = stats.goalAssist;
 
-  // Autogol (multi) — tutti i ruoli
+  // Autogol
   if ((stats?.ownGoals || 0) > 0) flags.aut = stats.ownGoals;
 
-  // Solo portiere
-  if (ruolo === "P") {
-    // Rigori parati (multi) — deducibile da penaltyFaced - rigori segnati contro
-    const rigPar = calcPenaltySaved(stats, goalsAgainstPenalty);
-    if (rigPar > 0) flags.rigpar = rigPar;
-
-    // Porta inviolata
-    if ((stats?.minutesPlayed || 0) >= 90 && goalsAgainst === 0) flags.pi = 1;
-
-    // Gol subiti (multi)
-    if (goalsAgainst > 0) flags.gs = goalsAgainst;
-  }
+  // Rigore sbagliato
+  if ((stats?.penaltyMiss || 0) > 0) flags.rig = true;
 
   // Cartellini dagli incidents (più affidabili delle stats)
   if (cardInfo?.amm) flags.amm = true;
   if (cardInfo?.esp) flags.esp = true;
 
-  // Rigore sbagliato — da penaltyMiss nelle stats (non negli incidents)
-  if ((stats?.penaltyMiss || 0) > 0) flags.rig = true;
+  // Solo portiere che ha effettivamente giocato
+  if (ruolo === "P") {
+    const hasPlayed = (stats?.minutesPlayed || 0) > 0;
+    if (hasPlayed) {
+      const faced  = stats?.penaltyFaced || 0;
+      const rigPar = Math.max(0, faced - (goalsAgainstPenalty || 0));
+      if (rigPar > 0) flags.rigpar = rigPar;
+      if (goalsAgainst === 0) flags.pi = 1;
+      if (goalsAgainst > 0)   flags.gs = goalsAgainst;
+    }
+  }
 
   return flags;
 }

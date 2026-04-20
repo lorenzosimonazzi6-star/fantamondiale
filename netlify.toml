@@ -11,5 +11,5 @@
     Access-Control-Allow-Origin = "*"
 
 # Scheduled function — gira ogni 5 minuti
-[functions."scheduled-poller"]
-  schedule = "*/5 * * * *"
+# [functions."scheduled-poller"]
+#  schedule = "*/5 * * * *"

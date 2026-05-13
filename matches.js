@@ -1,5 +1,5 @@
 // ============================================================
-// FANTAMONDIALE 2026 — matches.js
+// ARENAFANTA — matches.js
 // Configurazione partite con eventId Sofascore e kickoff UTC
 // ============================================================
 

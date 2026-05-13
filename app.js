@@ -1,5 +1,5 @@
 // ============================================================
-// FANTAMONDIALE 2026 — app.js
+// ARENAFANTA — app.js
 // ============================================================
 
 const NAZIONALI = [
@@ -156,7 +156,7 @@ function listenFirebase(){listenGlobal();if(currentLegaId)listenLega(currentLega
 
 
 function saveLocalOnly() {
-  try { localStorage.setItem("fantamondiale_v4", JSON.stringify(state)); } catch(e){}
+  try { localStorage.setItem("arenafanta_v1", JSON.stringify(state)); } catch(e){}
 }
 
 let syncBarTimer;
@@ -1030,7 +1030,7 @@ document.getElementById("btnExportJSON")?.addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement("a");
-  a.href = url; a.download = `fantamondiale_backup_${new Date().toISOString().slice(0,10)}.json`;
+  a.href = url; a.download = `arenafanta_backup_${new Date().toISOString().slice(0,10)}.json`;
   a.click(); URL.revokeObjectURL(url);
   toast("Backup esportato!");
 });

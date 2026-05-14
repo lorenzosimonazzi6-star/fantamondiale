@@ -10,10 +10,10 @@
   const STORAGE_KEY = "fa_cookie_consent";
   const consent = localStorage.getItem(STORAGE_KEY);
 
-  // Se ha già scelto, applica subito e non mostrare il banner
+  // Se ha già scelto, aggiorna il consenso GA4 e non mostrare il banner
   if (consent === "accepted") {
     window._cookieConsent = true;
-    loadAnalytics();
+    grantAnalytics();
     return;
   }
   if (consent === "rejected") {
@@ -68,7 +68,7 @@
     document.getElementById("cookieAccept").addEventListener("click", () => {
       localStorage.setItem(STORAGE_KEY, "accepted");
       window._cookieConsent = true;
-      loadAnalytics();
+      grantAnalytics();
       hideBanner(banner);
     });
 
@@ -87,21 +87,14 @@
     setTimeout(() => banner.remove(), 350);
   }
 
-  function loadAnalytics() {
-    // Carica GA4 solo dopo consenso esplicito
-    const GA_ID = window._GA_ID || "";
-    if (!GA_ID) return;
-    const s = document.createElement("script");
-    s.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_ID;
-    s.async = true;
-    document.head.appendChild(s);
-    s.onload = function () {
-      window.dataLayer = window.dataLayer || [];
-      function gtag() { dataLayer.push(arguments); }
-      window.gtag = gtag;
-      gtag("js", new Date());
-      gtag("config", GA_ID, { anonymize_ip: true });
-    };
+  function grantAnalytics() {
+    // Sblocca la raccolta dati GA4 (Consent Mode v2)
+    if (typeof gtag === "function") {
+      gtag("consent", "update", {
+        analytics_storage: "granted",
+        ad_storage: "denied"  // ads non usati, rimane negato
+      });
+    }
   }
 
   // Esponi funzione globale per riaprire le preferenze cookie

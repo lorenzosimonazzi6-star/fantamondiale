@@ -134,6 +134,22 @@
   }
   </script>
 
+  <!-- GA4 Consent Mode v2: tag sempre presente, raccolta bloccata fino al consenso -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('consent', 'default', {
+      analytics_storage: 'denied',
+      ad_storage: 'denied',
+      wait_for_update: 500
+    });
+  </script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-C180HQR0K2"></script>
+  <script>
+    gtag('js', new Date());
+    gtag('config', 'G-C180HQR0K2', { anonymize_ip: true });
+  </script>
+
   <link rel="stylesheet" href="style.css">
   <link rel="preload" href="style.css" as="style">
   <link
@@ -631,8 +647,7 @@
   <script src="matches.js"></script>
   <script src="i18n.js"></script>
   <script src="app.js"></script>
-  <!-- GA4 + Cookie Banner GDPR (cookie-banner.js carica GA4 solo dopo consenso) -->
-  <script>window._GA_ID = "G-C180HQR0K2"; /* ← sostituisci con il tuo GA4 Measurement ID */</script>
+  <!-- Cookie Banner GDPR -->
   <script src="/cookie-banner.js"></script>
   <!-- PWA: registrazione Service Worker -->
   <script>

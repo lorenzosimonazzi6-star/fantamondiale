@@ -1,5 +1,5 @@
 // ============================================================
-// ARENAFANTA — matches.js
+// FANTASY ARENA — matches.js
 // Configurazione partite con eventId Sofascore e kickoff UTC
 // ============================================================
 

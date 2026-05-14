@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════
-   ARENAFANTA — Premium Sports Dashboard
+   FANTASY ARENA — Premium Sports Dashboard
    Aesthetic: Stadium scoreboard meets broadcast UI
 ═══════════════════════════════════════════════════ */
 
@@ -817,6 +817,12 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
   transition:all .2s; font-size:20px;
 }
 .nav-profile-btn:hover { border-color:var(--accent); color:var(--accent); }
+.nav-lang-btn {
+  background:none; border:1px solid var(--border); color:var(--text2);
+  font-size:12px; font-weight:600; cursor:pointer; padding:4px 10px;
+  border-radius:20px; transition:all .2s; white-space:nowrap; letter-spacing:.3px;
+}
+.nav-lang-btn:hover { border-color:var(--accent); color:var(--accent); }
 .nav-superadmin-btn {
   background:none; border:none; color:var(--text3);
   font-size:14px; cursor:pointer; padding:4px 8px;

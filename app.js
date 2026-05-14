@@ -1,5 +1,5 @@
 // ============================================================
-// ARENAFANTA — app.js
+// FANTASY ARENA — app.js
 // ============================================================
 
 const NAZIONALI = [
@@ -36,7 +36,8 @@ let superadminUnlocked=false;
 let currentLegaId=null;
 let currentLegaMeta=null;
 let currentUser=null; // Firebase Auth user
-const GIORNATE = { 1:"G1", 2:"G2", 3:"G3", 4:"Sedicesimi", 5:"Ottavi", 6:"Quarti", 7:"Semi", 8:"Finale" };
+const GIORNATE_FALLBACK = { 1:"G1", 2:"G2", 3:"G3", 4:"R32", 5:"R16", 6:"QF", 7:"SF", 8:"F" };
+const GIORNATE = new Proxy({}, { get: (_,id) => (typeof t==="function" ? t("giornate."+id) : null) || GIORNATE_FALLBACK[id] || "G"+id });
 
 // ── REGOLAMENTO BONUS/MALUS ──────────────────────────────────
 // votoBase + bonus_calcolati - malus_calcolati = totale
@@ -120,21 +121,40 @@ async function sha256(str) {
 }
 
 
-// ── FIREBASE SYNC ────────────────────────────────────────────
+// ── FIREBASE SYNC con debounce (evita write multipli ravvicinati) ──
+// Se l'admin modifica più voti in rapida successione, aspettiamo
+// 800ms dall'ultima modifica prima di scrivere su Firebase.
+let _fbSyncLegaTimer = null;
+let _fbSyncGlobalTimer = null;
+
 function syncLegaToFirebase(){
   if(!window._fbReady||!window._db||!currentLegaId)return;
-  try{window._set(window._ref(window._db,"leghe/"+currentLegaId+"/state"),state).catch(e=>console.warn("FB:",e));}catch(e){}
+  clearTimeout(_fbSyncLegaTimer);
+  _fbSyncLegaTimer = setTimeout(()=>{
+    try{window._set(window._ref(window._db,"leghe/"+currentLegaId+"/state"),state).catch(e=>console.warn("FB:",e));}catch(e){}
+  }, 800);
 }
 function syncGlobalToFirebase(){
   if(!window._fbReady||!window._db)return;
-  try{window._set(window._ref(window._db,"global"),globalState).catch(e=>console.warn("FB:",e));}catch(e){}
+  clearTimeout(_fbSyncGlobalTimer);
+  _fbSyncGlobalTimer = setTimeout(()=>{
+    try{window._set(window._ref(window._db,"global"),globalState).catch(e=>console.warn("FB:",e));}catch(e){}
+  }, 800);
 }
 function syncToFirebase(){syncLegaToFirebase();}
 
-let fbGlobalListening=false;
+// ── FIREBASE LISTENERS con Page Visibility API ────────────────
+// Manteniamo gli unsubscribe per poter staccare i listener
+// quando la tab va in background e riconnetterli al ritorno.
+// Questo riduce le connessioni simultanee su Firebase (~50% in meno).
+let _fbUnsubGlobal = null;
+let _fbUnsubLega   = null;
+let fbGlobalListening = false;
+
 function listenLega(legaId){
   if(!window._fbReady||!window._db)return;
-  window._onVal(window._ref(window._db,"leghe/"+legaId+"/state"),(snap)=>{
+  if(_fbUnsubLega){ _fbUnsubLega(); _fbUnsubLega=null; }
+  _fbUnsubLega = window._onVal(window._ref(window._db,"leghe/"+legaId+"/state"),(snap)=>{
     const d=snap.val();if(!d)return;
     if((d._updatedAt||0)<=(state._updatedAt||0))return;
     state=sanitizeLegaState(d);saveLocalOnly();renderPage(currentPage());
@@ -142,9 +162,11 @@ function listenLega(legaId){
   });
 }
 function listenGlobal(){
-  if(!window._fbReady||!window._db||fbGlobalListening)return;
+  if(!window._fbReady||!window._db)return;
+  if(_fbUnsubGlobal){ _fbUnsubGlobal(); _fbUnsubGlobal=null; fbGlobalListening=false; }
+  if(fbGlobalListening)return;
   fbGlobalListening=true;
-  window._onVal(window._ref(window._db,"global"),(snap)=>{
+  _fbUnsubGlobal = window._onVal(window._ref(window._db,"global"),(snap)=>{
     const d=snap.val();if(!d)return;
     if((d._updatedAt||0)<=(globalState._updatedAt||0))return;
     globalState=sanitizeGlobalState(d);
@@ -154,9 +176,33 @@ function listenGlobal(){
 }
 function listenFirebase(){listenGlobal();if(currentLegaId)listenLega(currentLegaId);}
 
+// Pausa/riprendi listener al cambio visibilità tab
+function _fbDetachAll(){
+  if(_fbUnsubGlobal){_fbUnsubGlobal();_fbUnsubGlobal=null;fbGlobalListening=false;}
+  if(_fbUnsubLega){_fbUnsubLega();_fbUnsubLega=null;}
+}
+function _fbReattach(){
+  // Rileggi da localStorage (cache locale) + riaggiancia i listener live
+  if(currentLegaId){
+    try{
+      const cached=localStorage.getItem("fm_lega_"+currentLegaId);
+      if(cached){const d=JSON.parse(cached);if((d._updatedAt||0)>=(state._updatedAt||0))state=sanitizeLegaState(d);}
+    }catch(e){}
+  }
+  listenFirebase();
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="hidden"){
+    _fbDetachAll();
+  } else {
+    // Tab tornata in primo piano: riconnetti e aggiorna subito
+    _fbReattach();
+  }
+});
+
 
 function saveLocalOnly() {
-  try { localStorage.setItem("arenafanta_v1", JSON.stringify(state)); } catch(e){}
+  try { localStorage.setItem("fantasy_arena_v1", JSON.stringify(state)); } catch(e){}
 }
 
 let syncBarTimer;
@@ -333,7 +379,7 @@ function renderClassifica() {
   const gId   = document.getElementById("giornataSelectGiornata")?.value || "1";
   renderGrafico();
   if (!Array.isArray(state.partecipanti) || !state.partecipanti.length) {
-    tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><div class="icon">🏆</div><p>Nessun partecipante. Aggiungili in Admin.</p></div></td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><div class="icon">🏆</div><p>${t("classifica.empty")}</p></div></td></tr>`;
     return;
   }
   const rows = state.partecipanti.map(p => ({
@@ -461,8 +507,8 @@ function buildGiornata() {
           // Nome con capitano e badge bonus cap
           const capBadge = isCap
             ? (capBonus > 0
-                ? '<span class="cap-star cap-active" title="Capitano attivo! +2">⭐+2</span>'
-                : '<span class="cap-star" title="Capitano (voto < 7)">⭐</span>')
+                ? `<span class="cap-star cap-active" title="${t('common.captain')} +2">⭐+2</span>`
+                : `<span class="cap-star" title="${t('common.captain')}">⭐</span>`)
             : "";
 
           return `<tr${isSV?' class="sv"':""}>
@@ -884,9 +930,20 @@ function renderAdmin(){
   if(banner&&currentLegaId){
     const link=`${location.origin}${location.pathname}?lega=${currentLegaId}`;
     const nome=currentLegaMeta?.nome||currentLegaId;
-    banner.innerHTML=`<span>🏆 <strong>${nome}</strong> · <strong>${currentLegaId}</strong></span>
-      <button class="btn-sec" style="font-size:11px;padding:3px 9px;margin-left:8px"
-        onclick="navigator.clipboard.writeText('${link}').then(()=>toast('Link copiato!'))">📋 Link</button>`;
+    const waMsg=encodeURIComponent(`🏆 Entra nella mia lega Fantasy Arena "${nome}" per i Mondiali 2026!\n👉 ${link}`);
+    banner.innerHTML=`
+      <span>🏆 <strong>${nome}</strong> · <span style="font-size:11px;opacity:.7">${currentLegaId}</span></span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <button class="btn-sec" style="font-size:11px;padding:3px 10px"
+          onclick="navigator.clipboard.writeText('${link}').then(()=>toast('📋 Link copiato!'))">📋 Copia link</button>
+        <a href="https://wa.me/?text=${waMsg}" target="_blank" rel="noopener"
+          style="display:inline-flex;align-items:center;gap:4px;background:#25D366;color:#fff;border:none;border-radius:6px;font-size:11px;padding:3px 10px;cursor:pointer;text-decoration:none;font-weight:600">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.558 4.122 1.529 5.855L.057 23.882l6.198-1.625A11.935 11.935 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.891 0-3.659-.504-5.186-1.385l-.372-.22-3.679.965.98-3.585-.242-.379A9.943 9.943 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
+          WhatsApp
+        </a>
+        ${navigator.share ? `<button class="btn-sec" style="font-size:11px;padding:3px 10px"
+          onclick="navigator.share({title:'Fantasy Arena – ${nome}',text:'Entra nella mia lega Fantasy Arena per i Mondiali 2026!',url:'${link}'}).catch(()=>{})">↗ Condividi</button>` : ''}
+      </div>`;
     banner.style.display="flex";
   }
   renderPartecipantiList();
@@ -1030,7 +1087,7 @@ document.getElementById("btnExportJSON")?.addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement("a");
-  a.href = url; a.download = `arenafanta_backup_${new Date().toISOString().slice(0,10)}.json`;
+  a.href = url; a.download = `fantasy_arena_backup_${new Date().toISOString().slice(0,10)}.json`;
   a.click(); URL.revokeObjectURL(url);
   toast("Backup esportato!");
 });
@@ -1776,15 +1833,15 @@ function renderSidebar() {
   } else {
     // Not logged in: show login form
     content.innerHTML = `
-      <div class="sidebar-auth-header">Accedi o Registrati</div>
+      <div class="sidebar-auth-header">${t("sidebar.login_header")}</div>
       <div class="auth-tabs" style="margin-bottom:16px">
-        <button class="auth-tab active" data-tab="login">Accedi</button>
-        <button class="auth-tab" data-tab="register">Registrati</button>
+        <button class="auth-tab active" data-tab="login">${t("sidebar.tab_login")}</button>
+        <button class="auth-tab" data-tab="register">${t("sidebar.tab_register")}</button>
       </div>
       <div id="sidebarAuthLogin" class="auth-form">
         <div class="field-group"><label>Email</label><input type="email" id="sidebarEmail" placeholder="tua@email.com" autocomplete="email"></div>
         <div class="field-group"><label>Password</label><input type="password" id="sidebarPwd" placeholder="Password" autocomplete="current-password"></div>
-        <button class="btn-primary" id="btnSidebarLogin" style="width:100%">Accedi</button>
+        <button class="btn-primary" id="btnSidebarLogin" style="width:100%">${t("sidebar.btn_login")}</button>
         <p class="pwd-error" id="sidebarLoginErr"></p>
       </div>
       <div id="sidebarAuthRegister" class="auth-form" style="display:none">
@@ -1797,7 +1854,7 @@ function renderSidebar() {
 
     content.querySelectorAll(".auth-tab").forEach(tab => {
       tab.addEventListener("click", function() {
-        content.querySelectorAll(".auth-tab").forEach(t=>t.classList.remove("active"));
+        content.querySelectorAll(".auth-tab").forEach(tab2=>tab2.classList.remove("active"));
         this.classList.add("active");
         document.getElementById("sidebarAuthLogin").style.display = this.dataset.tab==="login"?"":"none";
         document.getElementById("sidebarAuthRegister").style.display = this.dataset.tab==="register"?"":"none";
@@ -1811,7 +1868,7 @@ function renderSidebar() {
       if (!email||!pwd) { err.textContent="Compila tutti i campi!"; return; }
       document.getElementById("btnSidebarLogin").textContent="⏳...";
       const res = await signIn(email, pwd);
-      if (res.error) { err.textContent=res.error; document.getElementById("btnSidebarLogin").textContent="Accedi"; return; }
+      if (res.error) { err.textContent=res.error; document.getElementById("btnSidebarLogin").textContent=t("sidebar.btn_login"); return; }
       // onAuthStateChanged handles re-render
     });
     document.getElementById("sidebarPwd")?.addEventListener("keydown", e => {
@@ -1841,13 +1898,13 @@ function renderHomeButtons() {
   if (!btnsWrap) return;
   if (currentUser) {
     btnsWrap.innerHTML = `
-      <button class="btn-primary" onclick="toggleSidebar()">🏆 Le mie Leghe</button>
-      <button class="btn-primary" onclick="renderHomeCreateForm()">➕ Crea Lega</button>
-      <button class="btn-sec" onclick="renderHomeJoinForm()">🔗 Unisciti a una Lega</button>`;
+      <button class="btn-primary" onclick="toggleSidebar()">${t("sidebar.my_leagues")}</button>
+      <button class="btn-primary" onclick="renderHomeCreateForm()">${t("sidebar.create_league")}</button>
+      <button class="btn-sec" onclick="renderHomeJoinForm()">${t("sidebar.join_league")}</button>`;
   } else {
     btnsWrap.innerHTML = `
-      <button class="btn-primary" onclick="toggleSidebar()">Accedi</button>
-      <button class="btn-sec" onclick="toggleSidebarRegister()">Registrati</button>`;
+      <button class="btn-primary" onclick="toggleSidebar()">${t("hero.login")}</button>
+      <button class="btn-sec" onclick="toggleSidebarRegister()">${t("hero.register")}</button>`;
   }
 }
 
@@ -1977,11 +2034,21 @@ function renderHomeCreateForm() {
       if (result) {
         const {legaId,meta} = result;
         const link = `${location.origin}${location.pathname}?lega=${legaId}`;
+        const waMsg = encodeURIComponent(`🏆 Ho creato la lega "${nome}" su Fantasy Arena per i Mondiali 2026!\nEntra qui 👉 ${link}`);
         res.style.color="var(--green)";
-        res.innerHTML=`✓ Creata! <strong>${legaId}</strong>
-          <button class="btn-sec" style="font-size:10px;padding:2px 7px;margin-left:6px"
-            onclick="navigator.clipboard.writeText('${link}').then(()=>toast('Copiato!'))">📋</button>`;
-        setTimeout(()=>{ closeSidebar(); entraInLega(legaId, defaultLegaState(), meta); }, 1200);
+        res.innerHTML=`
+          <div style="margin-bottom:8px">✓ Lega <strong>${legaId}</strong> creata!</div>
+          <div style="font-size:11px;color:var(--text2);margin-bottom:10px">Condividi il link con i tuoi amici:</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn-sec" style="font-size:11px;padding:4px 10px"
+              onclick="navigator.clipboard.writeText('${link}').then(()=>toast('📋 Link copiato!'))">📋 Copia link</button>
+            <a href="https://wa.me/?text=${waMsg}" target="_blank" rel="noopener"
+              style="display:inline-flex;align-items:center;gap:4px;background:#25D366;color:#fff;border:none;border-radius:6px;font-size:11px;padding:4px 10px;cursor:pointer;text-decoration:none;font-weight:600">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.558 4.122 1.529 5.855L.057 23.882l6.198-1.625A11.935 11.935 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.891 0-3.659-.504-5.186-1.385l-.372-.22-3.679.965.98-3.585-.242-.379A9.943 9.943 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
+              WhatsApp
+            </a>
+          </div>`;
+        setTimeout(()=>{ closeSidebar(); entraInLega(legaId, defaultLegaState(), meta); }, 3000);
       }
     });
 
@@ -2306,10 +2373,10 @@ function getMatchStatus(kickoffISO) {
   const ko  = new Date(kickoffISO).getTime();
   const end = ko + 130 * 60 * 1000; // 130 min finestra
   const finalized = ko + 180 * 60 * 1000; // 3h dopo = dati stabili
-  if (now < ko)        return { label: "In programma", cls: "match-status-upcoming", icon: "🕐" };
-  if (now <= end)      return { label: "IN CORSO 🔴",  cls: "match-status-live",     icon: "🔴" };
-  if (now <= finalized)return { label: "Appena finita",cls: "match-status-recent",   icon: "✅" };
-  return                      { label: "Conclusa",     cls: "match-status-done",     icon: "✔️" };
+  if (now < ko)        return { label: t("match_status.upcoming"), cls: "match-status-upcoming", icon: "🕐" };
+  if (now <= end)      return { label: t("match_status.live"),     cls: "match-status-live",     icon: "🔴" };
+  if (now <= finalized)return { label: t("match_status.recent"),   cls: "match-status-recent",   icon: "✅" };
+  return                      { label: t("match_status.done"),     cls: "match-status-done",     icon: "✔️" };
 }
 
 function formatKickoff(kickoffISO) {
@@ -2986,6 +3053,7 @@ if (_navL) _navL.style.display = "none";
 if (_hamb) _hamb.style.display = "none";
 
 function startApp() {
+  if (typeof applyTranslations === "function") applyTranslations();
   listenGlobal();
   if (window._fbReady && window._db) {
     window._onVal(window._ref(window._db,"global"), snap=>{
@@ -3078,7 +3146,7 @@ function _renderGiocTabellone() {
   const wrap   = document.getElementById("giocatoriTabellone");
   if (!wrap) return;
 
-  const RUOLO_LABEL = { P:"Portiere", D:"Difensore", C:"Centrocampista", A:"Attaccante" };
+  const RUOLO_LABEL = { P:t("roles.P"), D:t("roles.D"), C:t("roles.C"), A:t("roles.A") };
   const RUOLO_ICON  = { P:"🧤", D:"🛡", C:"⚙️", A:"⚽" };
 
   let totalCount = 0;
@@ -3326,7 +3394,7 @@ function _ruoloIcon(r) {
 }
 
 function _ruoloLabel(r) {
-  return {P:'Portiere',D:'Difensore',C:'Centrocampista',A:'Attaccante'}[r] || r;
+  return t("roles."+r) || r;
 }
 
 function _renderSquadraUI() {

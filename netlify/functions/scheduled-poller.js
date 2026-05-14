@@ -1,5 +1,5 @@
 // ============================================================
-// ARENAFANTA — scheduled-poller.js
+// FANTASY ARENA — scheduled-poller.js
 // Netlify Scheduled Function — cron ogni 5 min
 // Chiama RapidAPI ogni 5 min per partita attiva
 // Budget: ~4062 chiamate totali mondiale (giugno+luglio su 10k/mese)

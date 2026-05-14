@@ -24,8 +24,10 @@
   <link rel="alternate" hreflang="x-default" href="https://fantaarena.it/">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" href="/logo.png" sizes="any">
   <link rel="apple-touch-icon" href="/logo.png">
+  <link rel="manifest" href="/manifest.json">
 
   <!-- Open Graph -->
   <meta property="og:title" content="Fantasy Arena – Fantasy Football dei Mondiali di Calcio 2026">
@@ -35,16 +37,16 @@
   <meta property="og:site_name" content="Fantasy Arena">
   <meta property="og:locale" content="it_IT">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:image" content="https://fantaarena.it/logo.png">
-  <meta property="og:image:width" content="1280">
-  <meta property="og:image:height" content="720">
+  <meta property="og:image" content="https://fantaarena.it/og-image.svg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Fantasy Arena – Fantasy Football Mondiali 2026">
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Fantasy Arena – Fantasy Football dei Mondiali di Calcio 2026">
   <meta name="twitter:description" content="Costruisci la tua rosa di 48 giocatori e conquista il trofeo più ambito al mondo! Gioco fantasy gratuito – Mondiali 2026.">
-  <meta name="twitter:image" content="https://fantaarena.it/logo.png">
+  <meta name="twitter:image" content="https://fantaarena.it/og-image.svg">
   <meta name="twitter:image:alt" content="Fantasy Arena – Fantasy Football Mondiali 2026">
 
   <!-- Performance: preconnect -->
@@ -600,6 +602,7 @@
         <a href="/privacy.html" style="color:var(--text2);font-size:13px;text-decoration:none;transition:color .2s;" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--text2)'">Privacy Policy</a>
         <a href="/cookie-policy.html" style="color:var(--text2);font-size:13px;text-decoration:none;transition:color .2s;" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--text2)'">Cookie Policy</a>
         <a href="/termini.html" style="color:var(--text2);font-size:13px;text-decoration:none;transition:color .2s;" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--text2)'" data-i18n="footer.terms">Termini e Condizioni</a>
+        <button onclick="resetCookieConsent()" style="background:none;border:none;color:var(--text2);font-size:13px;cursor:pointer;padding:0;text-decoration:none;transition:color .2s;" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--text2)'" data-i18n="footer.manage_cookies">Gestisci Cookie</button>
       </div>
     </footer>
 
@@ -628,6 +631,18 @@
   <script src="matches.js"></script>
   <script src="i18n.js"></script>
   <script src="app.js"></script>
+  <!-- GA4 + Cookie Banner GDPR (cookie-banner.js carica GA4 solo dopo consenso) -->
+  <script>window._GA_ID = "G-XXXXXXXXXX"; /* ← sostituisci con il tuo GA4 Measurement ID */</script>
+  <script src="/cookie-banner.js"></script>
+  <!-- PWA: registrazione Service Worker -->
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js")
+          .catch(err => console.warn("SW registration failed:", err));
+      });
+    }
+  </script>
 </body>
 
 </html>

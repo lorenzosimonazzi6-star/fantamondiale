@@ -142,7 +142,8 @@ const TRANSLATIONS = {
       privacy: "Privacy Policy",
       cookie: "Cookie Policy",
       terms: "Termini e Condizioni",
-      back_home: "Torna a Fantasy Arena"
+      back_home: "Torna a Fantasy Arena",
+      manage_cookies: "Gestisci Cookie"
     },
     roles: {
       P: "Portiere", D: "Difensore", C: "Centrocampista", A: "Attaccante",
@@ -313,7 +314,8 @@ const TRANSLATIONS = {
       privacy: "Privacy Policy",
       cookie: "Cookie Policy",
       terms: "Terms & Conditions",
-      back_home: "Back to Fantasy Arena"
+      back_home: "Back to Fantasy Arena",
+      manage_cookies: "Manage Cookies"
     },
     roles: {
       P: "Goalkeeper", D: "Defender", C: "Midfielder", A: "Forward",

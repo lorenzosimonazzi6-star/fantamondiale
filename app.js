@@ -199,6 +199,9 @@ document.addEventListener("visibilitychange",()=>{
     _fbReattach();
   }
 });
+// iOS Safari: pagehide/pageshow come fallback a visibilitychange
+window.addEventListener("pagehide", _fbDetachAll);
+window.addEventListener("pageshow", e => { if(e.persisted) _fbReattach(); });
 
 
 function saveLocalOnly() {

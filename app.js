@@ -70,7 +70,7 @@ function getFlagsForRuolo(ruolo) {
 
 // ── STATE ────────────────────────────────────────────────────
 function defaultLegaState(){return{partecipanti:[],rose:{},giocatoriSquadra:{},sostituzioni:{},pwdHash:null,_updatedAt:0};}
-function defaultGlobalState(){return{voti:{},giornataCorrente:"1",giocatoriSquadra:{},_updatedAt:0};}
+function defaultGlobalState(){return{voti:{},giornataCorrente:"1",giocatoriSquadra:{},nazionaliEliminate:[],_updatedAt:0};}
 function defaultState(){return defaultLegaState();}
 
 // Garantisce che lo state abbia sempre tutti i campi necessari (es. dopo sync Firebase)
@@ -89,8 +89,13 @@ function sanitizeGlobalState(s){
   if(!s.voti||typeof s.voti!="object")s.voti={};
   if(!s.giornataCorrente)s.giornataCorrente="1";
   if(!s.giocatoriSquadra||typeof s.giocatoriSquadra!="object")s.giocatoriSquadra={};
+  if(!Array.isArray(s.nazionaliEliminate))s.nazionaliEliminate=[];
   if(!s._updatedAt)s._updatedAt=0;
   return s;
+}
+
+function isNazioneEliminata(naz){
+  return Array.isArray(globalState.nazionaliEliminate) && globalState.nazionaliEliminate.includes(naz);
 }
 function sanitizeState(s){return sanitizeLegaState(s);}
 
@@ -514,8 +519,12 @@ function buildGiornata() {
                 : `<span class="cap-star" title="${t('common.captain')}">⭐</span>`)
             : "";
 
-          return `<tr${isSV?' class="sv"':""}>
-            <td class="left" style="font-size:12px;padding:10px 12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${g.nome}${capBadge} <span style="font-size:10px;color:var(--text2);opacity:.8;margin-left:4px">${g.nazione}</span></td>
+          const elimNaz = isNazioneEliminata(g.nazione);
+          const elimStyle = elimNaz ? "opacity:.45;text-decoration:line-through;" : "";
+          const elimBadge = elimNaz ? ' <span title="Nazionale eliminata" style="font-size:10px;text-decoration:none;display:inline-block">🚫</span>' : "";
+
+          return `<tr${isSV?' class="sv"':''}${elimNaz?' class="elim-row"':""}>
+            <td class="left" style="font-size:12px;padding:10px 12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${elimStyle}">${g.nome}${capBadge}${elimBadge} <span style="font-size:10px;color:var(--text2);opacity:.8;margin-left:4px">${g.nazione}</span></td>
             <td style="font-size:12px;text-align:center">${isSV?'<span class="sv-text" style="font-size:11px">SV</span>':v!==null?`<span class="voto-num">${v.toFixed(1)}</span>`:pending?'<span style="color:var(--orange);font-size:11px;font-weight:700">?</span>':'<span class="voto-dash">–</span>'}</td>
             <td style="font-size:12px;text-align:center">${v!==null ? mlsCell : '<span class="voto-dash">–</span>'}</td>
             <td style="font-size:12px;text-align:center">${v!==null ? bnsCell : '<span class="voto-dash">–</span>'}</td>
@@ -659,16 +668,24 @@ function renderVotiTable() {
   if (!naz) { wrap.innerHTML=`<div class="empty-state"><div class="icon">📋</div><p>Seleziona una squadra.</p></div>`; banner.style.display="none"; return; }
 
   const giocatori = getGiocatoriNazione(naz);
-  const isEdit    = votiUnlocked;
+  const nazElim   = isNazioneEliminata(naz);
+  const isEdit    = votiUnlocked && !nazElim;
   const savedVoti = (globalState.voti[naz]||{})[gId]||{};
+
+  // eliminated banner (priorità massima)
+  if (nazElim) {
+    banner.className = "voti-banner elim";
+    banner.textContent = `🚫 ${naz} è stata eliminata dal torneo — i voti sono bloccati`;
+    banner.style.display = "block";
+  }
 
   // pending banner
   const pending = countPendingVotiSquadra(naz, gId);
-  if (pending > 0) {
+  if (!nazElim && pending > 0) {
     banner.className = "voti-banner warn";
     banner.textContent = `⚠ ${pending} giocator${pending===1?"e":"i"} senza voto in questa giornata`;
     banner.style.display = "block";
-  } else if (giocatori.length > 0) {
+  } else if (!nazElim && giocatori.length > 0) {
     banner.className = "voti-banner ok";
     banner.textContent = `✅ Tutti i voti inseriti per questa giornata`;
     banner.style.display = "block";
@@ -2237,6 +2254,12 @@ function renderSuperadminPage() {
         </div>
         <div id="superVotiTable" class="voti-table-wrap"></div>
       </div>
+      <div class="admin-card" style="grid-column:1/-1">
+        <h3>🚫 Nazionali Eliminate</h3>
+        <p class="hint">Spunta le nazionali uscite dal torneo. I loro giocatori appariranno barrati nelle rose e non potranno ricevere nuovi voti.</p>
+        <div id="superEliminateGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:12px"></div>
+        <button class="btn-primary" id="btnSuperSalvaEliminate" style="margin-top:16px">💾 Salva Eliminazioni</button>
+      </div>
     </div>`;
 
   document.getElementById("superGiornata").value = globalState.giornataCorrente || "1";
@@ -2279,6 +2302,42 @@ function renderSuperadminPage() {
   sel.addEventListener("change", renderSuperVotiTable);
   document.getElementById("superSelectGiornata")?.addEventListener("change", renderSuperVotiTable);
   document.getElementById("superBtnSalvaVoti")?.addEventListener("click", saveSuperVoti);
+
+  // ── NAZIONALI ELIMINATE ──────────────────────────────────────
+  const elimGrid = document.getElementById("superEliminateGrid");
+  if (elimGrid) {
+    const eliminate = globalState.nazionaliEliminate || [];
+    let gridHtml = "";
+    for (const [girone, nazionali] of Object.entries(GIRONI)) {
+      for (const naz of nazionali) {
+        const checked = eliminate.includes(naz);
+        gridHtml += `<label class="elim-check-label${checked ? " elim-active" : ""}" style="display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid ${checked ? "var(--red)" : "var(--border)"};background:${checked ? "rgba(239,68,68,.1)" : "rgba(255,255,255,.03)"};border-radius:8px;cursor:pointer;font-size:13px;transition:all .15s">
+          <input type="checkbox" data-naz="${naz}" ${checked ? "checked" : ""} style="accent-color:#ef4444;width:14px;height:14px">
+          <span style="flex:1;${checked ? "text-decoration:line-through;opacity:.6" : ""}">${naz}</span>
+          <span style="font-size:10px;color:var(--text2)">G.${girone}</span>
+        </label>`;
+      }
+    }
+    elimGrid.innerHTML = gridHtml;
+    elimGrid.querySelectorAll("input[data-naz]").forEach(cb => {
+      cb.addEventListener("change", function() {
+        const lbl = this.closest("label");
+        const span = lbl.querySelector("span");
+        if (this.checked) {
+          lbl.style.borderColor = "var(--red)"; lbl.style.background = "rgba(239,68,68,.1)";
+          if (span) { span.style.textDecoration = "line-through"; span.style.opacity = ".6"; }
+        } else {
+          lbl.style.borderColor = "var(--border)"; lbl.style.background = "rgba(255,255,255,.03)";
+          if (span) { span.style.textDecoration = ""; span.style.opacity = ""; }
+        }
+      });
+    });
+    document.getElementById("btnSuperSalvaEliminate")?.addEventListener("click", () => {
+      globalState.nazionaliEliminate = [...elimGrid.querySelectorAll("input[data-naz]:checked")].map(cb => cb.dataset.naz);
+      saveGlobalState();
+      toast(`✓ ${globalState.nazionaliEliminate.length} nazionali segnate come eliminate`);
+    });
+  }
 
   // ── LIVE PARTITE ─────────────────────────────────────────────
   renderSuperMatchList(globalState.giornataCorrente || "1");
@@ -2514,6 +2573,11 @@ function renderSuperVotiTable() {
   const gId = document.getElementById("superSelectGiornata")?.value;
   const wrap = document.getElementById("superVotiTable"); if (!wrap) return;
   if (!naz) { wrap.innerHTML = '<div class="empty-state"><p>Seleziona una squadra.</p></div>'; return; }
+  if (isNazioneEliminata(naz)) {
+    wrap.insertAdjacentHTML("beforebegin", `<div id="superElimBanner" style="background:rgba(239,68,68,.12);border:1px solid #ef4444;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#fca5a5">🚫 <strong>${naz}</strong> è eliminata — i voti sono bloccati per gli admin lega. Qui puoi comunque fare correzioni.</div>`);
+  } else {
+    document.getElementById("superElimBanner")?.remove();
+  }
   const giocSet = new Map();
   for (const g of (globalState.giocatoriSquadra?.[naz] || [])) if (!giocSet.has(g.nome)) giocSet.set(g.nome, g);
   const giocatori = Array.from(giocSet.values()).sort((a, b) => {

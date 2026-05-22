@@ -1863,6 +1863,18 @@ function renderSidebar() {
         <div class="field-group"><label>Password</label><input type="password" id="sidebarPwd" placeholder="Password" autocomplete="current-password"></div>
         <button class="btn-primary" id="btnSidebarLogin" style="width:100%">${t("sidebar.btn_login")}</button>
         <p class="pwd-error" id="sidebarLoginErr"></p>
+        <p style="text-align:center;margin-top:8px">
+          <button id="btnForgotPwd" style="background:none;border:none;color:var(--text2);font-size:12px;cursor:pointer;text-decoration:underline;padding:0;transition:color .2s" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--text2)'">${t("sidebar.forgot_pwd")}</button>
+        </p>
+      </div>
+      <div id="sidebarAuthReset" class="auth-form" style="display:none">
+        <p style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.5">${t("sidebar.reset_desc")}</p>
+        <div class="field-group"><label>Email</label><input type="email" id="sidebarResetEmail" placeholder="tua@email.com" autocomplete="email"></div>
+        <button class="btn-primary" id="btnSidebarReset" style="width:100%">${t("sidebar.reset_btn")}</button>
+        <p class="pwd-error" id="sidebarResetErr"></p>
+        <p style="text-align:center;margin-top:8px">
+          <button id="btnBackToLogin" style="background:none;border:none;color:var(--text2);font-size:12px;cursor:pointer;text-decoration:underline;padding:0;transition:color .2s" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--text2)'">← ${t("sidebar.back_login")}</button>
+        </p>
       </div>
       <div id="sidebarAuthRegister" class="auth-form" style="display:none">
         <div class="field-group"><label>Nome e Cognome</label><input type="text" id="sidebarNome" placeholder="Es. Mario Rossi" autocomplete="name"></div>
@@ -1879,6 +1891,37 @@ function renderSidebar() {
         document.getElementById("sidebarAuthLogin").style.display = this.dataset.tab==="login"?"":"none";
         document.getElementById("sidebarAuthRegister").style.display = this.dataset.tab==="register"?"":"none";
       });
+    });
+
+    // ── Forgot password ──────────────────────────────────────
+    document.getElementById("btnForgotPwd")?.addEventListener("click", () => {
+      const email = document.getElementById("sidebarEmail")?.value.trim();
+      document.getElementById("sidebarAuthLogin").style.display = "none";
+      document.getElementById("sidebarAuthReset").style.display = "";
+      if (email) document.getElementById("sidebarResetEmail").value = email;
+      document.getElementById("sidebarAuthReset").querySelector("input")?.focus();
+    });
+    document.getElementById("btnBackToLogin")?.addEventListener("click", () => {
+      document.getElementById("sidebarAuthReset").style.display = "none";
+      document.getElementById("sidebarAuthLogin").style.display = "";
+      document.getElementById("sidebarResetErr").textContent = "";
+    });
+    document.getElementById("btnSidebarReset")?.addEventListener("click", async () => {
+      const email = document.getElementById("sidebarResetEmail").value.trim();
+      const err = document.getElementById("sidebarResetErr");
+      const btn = document.getElementById("btnSidebarReset");
+      if (!email) { err.textContent = "Inserisci la tua email."; err.style.color="var(--red)"; return; }
+      btn.textContent = "⏳..."; btn.disabled = true;
+      const res = await resetPassword(email);
+      btn.disabled = false;
+      if (res.error) {
+        err.textContent = res.error; err.style.color = "var(--red)";
+        btn.textContent = t("sidebar.reset_btn");
+      } else {
+        err.style.color = "var(--green)";
+        err.textContent = t("sidebar.reset_sent");
+        btn.textContent = "✓ Inviata";
+      }
     });
 
     document.getElementById("btnSidebarLogin")?.addEventListener("click", async () => {
@@ -2142,6 +2185,17 @@ async function signOut() {
   if (!window._fbAuth) return;
   const { signOut: fbSignOut } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
   await fbSignOut(window._fbAuth);
+}
+
+async function resetPassword(email) {
+  if (!window._fbAuth) return { error: "Firebase Auth non disponibile" };
+  try {
+    const { sendPasswordResetEmail } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
+    await sendPasswordResetEmail(window._fbAuth, email, {
+      url: "https://fantaarena.it/"  // redirect dopo reset
+    });
+    return { ok: true };
+  } catch(e) { return { error: translateAuthError(e.code) }; }
 }
 
 function translateAuthError(code) {

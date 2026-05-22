@@ -132,7 +132,12 @@ const TRANSLATIONS = {
       my_leagues: "🏆 Le mie Leghe",
       create_league: "➕ Crea Lega",
       join_league: "🔗 Unisciti a una Lega",
-      logout: "Esci"
+      logout: "Esci",
+      forgot_pwd: "Password dimenticata?",
+      reset_desc: "Inserisci la tua email e ti invieremo un link per reimpostare la password.",
+      reset_btn: "Invia link di reset",
+      reset_sent: "✓ Email inviata! Controlla la tua casella (anche spam).",
+      back_login: "Torna al login"
     },
     footer: {
       tagline: "⚽ Fantasy Arena — Gioco fantasy gratuito a scopo puramente ricreativo e non commerciale",
@@ -304,7 +309,12 @@ const TRANSLATIONS = {
       my_leagues: "🏆 My Leagues",
       create_league: "➕ Create League",
       join_league: "🔗 Join a League",
-      logout: "Sign Out"
+      logout: "Sign Out",
+      forgot_pwd: "Forgot password?",
+      reset_desc: "Enter your email and we'll send you a link to reset your password.",
+      reset_btn: "Send reset link",
+      reset_sent: "✓ Email sent! Check your inbox (and spam folder).",
+      back_login: "Back to login"
     },
     footer: {
       tagline: "⚽ Fantasy Arena — Free fantasy game for purely recreational and non-commercial purposes",

@@ -15,6 +15,7 @@ const TRANSLATIONS = {
       squadra: "La mia Squadra",
       giocatori: "Giocatori",
       admin: "Admin",
+      chat: "Chat",
       menu: "Menu",
       profile_title: "Profilo e Leghe"
     },
@@ -192,6 +193,7 @@ const TRANSLATIONS = {
       squadra: "My Team",
       giocatori: "Players",
       admin: "Admin",
+      chat: "Chat",
       menu: "Menu",
       profile_title: "Profile & Leagues"
     },

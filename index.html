@@ -142,6 +142,7 @@
     gtag('config', 'G-C180HQR0K2', { anonymize_ip: true });
   </script>
 
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="style.css">
   <link rel="preload" href="style.css" as="style">
   <link
@@ -152,7 +153,7 @@
   <!-- Firebase -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+    import { getDatabase, ref, set, onValue, push, onChildAdded, remove, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
     import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     window._fbReady = false;
 
@@ -193,6 +194,11 @@
       window._ref = ref;
       window._set = set;
       window._onVal = onValue;
+      window._push = push;
+      window._onChildAdded = onChildAdded;
+      window._query = query;
+      window._limitToLast = limitToLast;
+      window._remove = remove;
       window._fbAuth = getAuth(app);
       window._fbReady = true;
     } catch (e) {
@@ -211,10 +217,12 @@
         <button class="nav-btn" data-page="giornata"><span class="material-symbols-outlined">calendar_month</span> <span data-i18n="nav.giornata">Giornata</span></button>
         <button class="nav-btn" data-page="squadra"><span class="material-symbols-outlined">shield</span> <span data-i18n="nav.squadra">La mia Squadra</span></button>
         <button class="nav-btn" data-page="giocatori"><span class="material-symbols-outlined">groups</span> <span data-i18n="nav.giocatori">Giocatori</span></button>
+        <button class="nav-btn" data-page="chat"><span class="material-symbols-outlined">forum</span> <span data-i18n="nav.chat">Chat</span></button>
         <button class="nav-btn" data-page="admin"><span class="material-symbols-outlined">settings</span> <span data-i18n="nav.admin">Admin</span> <span id="adminLockIcon">🔒</span></button>
       </div>
       <div class="nav-right">
         <button class="nav-lang-btn" id="langSwitcher" onclick="toggleLang()" title="Switch language">🇬🇧 EN</button>
+        <button class="nav-push-btn" id="btnPushToggle" title="Notifiche">🔔</button>
         <button class="nav-superadmin-btn" id="btnNavSuperadmin" title="Superadmin">⚡</button>
         <button class="nav-profile-btn" id="btnSidebar" onclick="toggleSidebar()" title="Profilo e Leghe">
           <span id="navProfileIcon" class="material-symbols-outlined">account_circle</span>
@@ -230,6 +238,7 @@
       <button class="nav-btn" data-page="giornata"><span class="material-symbols-outlined">calendar_month</span> <span data-i18n="nav.giornata">Giornata</span></button>
       <button class="nav-btn" data-page="squadra"><span class="material-symbols-outlined">shield</span> <span data-i18n="nav.squadra">La mia Squadra</span></button>
       <button class="nav-btn" data-page="giocatori"><span class="material-symbols-outlined">groups</span> <span data-i18n="nav.giocatori">Giocatori</span></button>
+      <button class="nav-btn" data-page="chat"><span class="material-symbols-outlined">forum</span> <span data-i18n="nav.chat">Chat</span></button>
       <button class="nav-btn" data-page="admin"><span class="material-symbols-outlined">settings</span> <span data-i18n="nav.admin">Admin</span> <span id="adminLockIconMobile">🔒</span></button>
     </div>
 
@@ -498,6 +507,23 @@
           <div id="giocatoriCount" class="giocatori-count"></div>
         </div>
         <div id="giocatoriTabellone"></div>
+      </section>
+
+      <!-- CHAT -->
+      <section id="page-chat" class="page">
+        <div class="page-header">
+          <h1><span class="material-symbols-outlined header-icon">forum</span> Chat di Lega</h1>
+          <p class="subtitle">Messaggi in tempo reale con la tua lega</p>
+        </div>
+        <div id="chatWrap" class="chat-wrap">
+          <div id="chatMessages" class="chat-messages"></div>
+          <div class="chat-input-row">
+            <input type="text" id="chatInput" class="chat-input" placeholder="Scrivi un messaggio..." maxlength="300" autocomplete="off">
+            <button id="btnChatSend" class="btn-primary chat-send-btn">
+              <span class="material-symbols-outlined">send</span>
+            </button>
+          </div>
+        </div>
       </section>
 
       <!-- ADMIN -->

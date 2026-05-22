@@ -98,3 +98,23 @@ async function networkFirst(request) {
     return cached || new Response("Offline", { status: 503, statusText: "Service Unavailable" });
   }
 }
+
+// ── Push notifications ─────────────────────────────────
+self.addEventListener("push", event => {
+  const data = event.data?.json() ?? {};
+  const title = data.title || "Fantasy Arena";
+  const options = {
+    body: data.body || "Novità nella tua lega!",
+    icon: "/logo.png",
+    badge: "/favicon.svg",
+    data: { url: data.url || "/" },
+    vibrate: [100, 50, 100],
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const url = event.notification.data?.url || "/";
+  event.waitUntil(clients.openWindow(url));
+});

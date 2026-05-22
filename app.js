@@ -265,6 +265,7 @@ function renderPage(p){
   if(p==="voti")renderVotiPage();
   if(p==="admin")renderAdminPage();
   if(p==="superadmin")renderSuperadminPage();
+  if(p==="chat")renderChat();
 }
 
 
@@ -1307,81 +1308,268 @@ document.getElementById("btnSalvaManual")?.addEventListener("click",()=>{
 
 
 // ── GRAFICO STORICO ──────────────────────────────────────────
+let _graficoChart = null; // Store Chart.js instance to destroy on re-render
+
 function renderGrafico() {
   const wrap = document.getElementById("graficoWrap");
   if (!wrap) return;
   if (!state.partecipanti || !state.partecipanti.length) {
+    if (_graficoChart) { _graficoChart.destroy(); _graficoChart = null; }
     wrap.innerHTML = `<div class="empty-state"><div class="icon">📈</div><p>Nessun dato disponibile.</p></div>`;
     return;
   }
-  const giornateIds = Object.keys(GIORNATE).map(Number).sort((a,b)=>a-b);
-  const colors = ["#e8ff3a","#ff6b35","#2ecc71","#3498db","#9b59b6","#e74c3c","#f39c12","#1abc9c","#e91e8c","#00bcd4","#ff5722","#8bc34a"];
-  const W = wrap.clientWidth || 600;
-  const H = 260;
-  const PAD = { top:20, right:20, bottom:40, left:44 };
-  const chartW = W - PAD.left - PAD.right;
-  const chartH = H - PAD.top - PAD.bottom;
 
-  // Compute cumulative pts per partecipante per giornata
-  const series = state.partecipanti.map((p, ci) => {
+  const giornateIds = Object.keys(GIORNATE_FALLBACK).map(Number).sort((a,b)=>a-b);
+  const labels = giornateIds.map(id => GIORNATE_FALLBACK[id]);
+  const colors = ["#e8ff3a","#ff6b35","#2ecc71","#3498db","#9b59b6","#e74c3c","#f39c12","#1abc9c","#e91e8c","#00bcd4","#ff5722","#8bc34a"];
+
+  const datasets = state.partecipanti.map((p, ci) => {
     let cum = 0;
-    const points = giornateIds.map(gId => {
+    const data = giornateIds.map(gId => {
       cum += calcolaPuntiGiornata(p.id, String(gId));
-      return cum;
+      return parseFloat(cum.toFixed(1));
     });
-    return { nome: p.nome, points, color: colors[ci % colors.length] };
+    const color = colors[ci % colors.length];
+    return {
+      label: p.nome,
+      data,
+      borderColor: color,
+      backgroundColor: color + "22",
+      pointBackgroundColor: color,
+      pointRadius: 4,
+      pointHoverRadius: 7,
+      borderWidth: 2.5,
+      tension: 0.35,
+      fill: false,
+    };
   });
 
-  const allVals = series.flatMap(s => s.points);
-  const maxVal = Math.max(...allVals, 1);
-  const minVal = Math.min(...allVals, 0);
-  const range = maxVal - minVal || 1;
+  // Destroy old chart if exists
+  if (_graficoChart) { _graficoChart.destroy(); _graficoChart = null; }
 
-  const xStep = chartW / (giornateIds.length - 1 || 1);
-  const yScale = v => chartH - ((v - minVal) / range) * chartH;
-  const xScale = i => i * xStep;
+  // Create canvas if not present
+  if (!document.getElementById("graficoCanvas")) {
+    wrap.innerHTML = `<canvas id="graficoCanvas" style="max-height:320px"></canvas>`;
+  }
+  const ctx = document.getElementById("graficoCanvas").getContext("2d");
 
-  // Grid lines
-  const gridLines = [0,0.25,0.5,0.75,1].map(t => {
-    const v = minVal + t * range;
-    const y = yScale(v);
-    return `<line x1="0" y1="${y}" x2="${chartW}" y2="${y}" stroke="rgba(255,255,255,.06)" stroke-width="1"/>
-    <text x="-6" y="${y+4}" text-anchor="end" font-size="9" fill="#8892a4">${v.toFixed(0)}</text>`;
-  }).join("");
+  if (typeof Chart === "undefined") {
+    wrap.innerHTML = `<div class="empty-state"><p>Grafico non disponibile offline.</p></div>`;
+    return;
+  }
 
-  // X axis labels
-  const xLabels = giornateIds.map((gId, i) =>
-    `<text x="${xScale(i)}" y="${chartH+18}" text-anchor="middle" font-size="9" fill="#8892a4">${GIORNATE[gId]}</text>`
-  ).join("");
+  _graficoChart = new Chart(ctx, {
+    type: "line",
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: {
+            color: "#8892a4",
+            font: { size: 11 },
+            usePointStyle: true,
+            pointStyleWidth: 16,
+            boxHeight: 6,
+            padding: 14,
+          }
+        },
+        tooltip: {
+          backgroundColor: "#1e2535",
+          titleColor: "#e2e8f0",
+          bodyColor: "#8892a4",
+          borderColor: "rgba(255,255,255,.1)",
+          borderWidth: 1,
+          padding: 10,
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y} pt`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: "#8892a4", font: { size: 10 } },
+          grid: { color: "rgba(255,255,255,.06)" }
+        },
+        y: {
+          ticks: { color: "#8892a4", font: { size: 10 } },
+          grid: { color: "rgba(255,255,255,.06)" }
+        }
+      }
+    }
+  });
+}
 
-  // Lines + dots
-  const seriesSvg = series.map(s => {
-    const pts = giornateIds.map((_, i) => `${xScale(i)},${yScale(s.points[i])}`).join(" ");
-    const dots = giornateIds.map((_, i) =>
-      `<circle cx="${xScale(i)}" cy="${yScale(s.points[i])}" r="3" fill="${s.color}" stroke="var(--bg2)" stroke-width="1.5">
-        <title>${s.nome}: ${s.points[i].toFixed(1)} pt</title>
-      </circle>`
-    ).join("");
-    return `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
-    ${dots}`;
-  }).join("");
+// ── CHAT DI LEGA ─────────────────────────────────────────
+let _chatUnsubscribe = null;
 
-  // Legend
-  const legend = series.map(s =>
-    `<span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;white-space:nowrap">
-      <span style="display:inline-block;width:12px;height:3px;border-radius:2px;background:${s.color}"></span>${s.nome}
-    </span>`
-  ).join("");
+function renderChat() {
+  const wrap = document.getElementById("chatWrap");
+  const msgEl = document.getElementById("chatMessages");
+  if (!wrap) return;
 
-  wrap.innerHTML = `
-    <svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
-      <g transform="translate(${PAD.left},${PAD.top})">
-        ${gridLines}
-        ${xLabels}
-        ${seriesSvg}
-      </g>
-    </svg>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;padding:8px 0 0 ${PAD.left}px">${legend}</div>`;
+  if (!currentLegaId) {
+    if (msgEl) msgEl.innerHTML = `<div class="chat-empty">Entra in una lega per usare la chat.</div>`;
+    return;
+  }
+  if (!currentUser) {
+    if (msgEl) msgEl.innerHTML = `<div class="chat-empty">Accedi per usare la chat.</div>`;
+    return;
+  }
+
+  // Cleanup previous listener
+  _stopChatListener();
+
+  if (msgEl) msgEl.innerHTML = '';
+
+  // Real-time listener
+  const chatRef = window._query(
+    window._ref(window._db, `leghe/${currentLegaId}/chat`),
+    window._limitToLast(100)
+  );
+
+  _chatUnsubscribe = window._onChildAdded(chatRef, snap => {
+    const msg = snap.val();
+    if (!msg || !msg.text) return;
+    _appendChatMessage(msg, snap.key);
+  });
+
+  // Bind send button
+  const input = document.getElementById("chatInput");
+  const btn = document.getElementById("btnChatSend");
+  if (btn && !btn._chatBound) {
+    btn._chatBound = true;
+    const sendFn = () => {
+      const text = input?.value?.trim();
+      if (!text) return;
+      _sendChatMessage(text);
+      if (input) input.value = '';
+    };
+    btn.addEventListener("click", sendFn);
+    input?.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendFn(); } });
+  }
+}
+
+function _appendChatMessage(msg, key) {
+  const msgEl = document.getElementById("chatMessages");
+  if (!msgEl) return;
+  const isMine = currentUser && msg.uid === currentUser.uid;
+  const time = msg.ts ? new Date(msg.ts).toLocaleTimeString("it-IT", { hour:"2-digit", minute:"2-digit" }) : "";
+  const div = document.createElement("div");
+  div.className = `chat-msg${isMine ? " mine" : ""}`;
+  div.dataset.key = key;
+  div.innerHTML = `
+    ${!isMine ? `<span class="chat-msg-author">${_escHtml(msg.nome || "?")}</span>` : ""}
+    <div class="chat-msg-bubble">
+      <span class="chat-msg-text">${_escHtml(msg.text)}</span>
+      <span class="chat-msg-time">${time}</span>
+    </div>`;
+  msgEl.appendChild(div);
+  msgEl.scrollTop = msgEl.scrollHeight;
+}
+
+function _escHtml(str) {
+  return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+async function _sendChatMessage(text) {
+  if (!currentLegaId || !currentUser || !text) return;
+  if (!window._push || !window._db) { toast("Firebase non disponibile", true); return; }
+  const nome = currentUser.displayName || currentUser.email?.split("@")[0] || "Anonimo";
+  try {
+    await window._push(window._ref(window._db, `leghe/${currentLegaId}/chat`), {
+      uid: currentUser.uid,
+      nome,
+      text: text.slice(0, 300),
+      ts: Date.now()
+    });
+  } catch(e) {
+    toast("Errore invio messaggio", true);
+    console.error(e);
+  }
+}
+
+function _stopChatListener() {
+  if (_chatUnsubscribe) {
+    try { _chatUnsubscribe(); } catch(e) {}
+    _chatUnsubscribe = null;
+  }
+}
+
+// ── PUSH NOTIFICATIONS ───────────────────────────────────
+const VAPID_PUBLIC_KEY = "BJ1B-EW7e5SaoaynPQKWm6iSLHYFmxVboi7AtfFhJjCDC6fcAeFyWnUm27vPUT76QiSvjyjhthoHsqYGcFAfyFg";
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+}
+
+async function subscribeToPush() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    toast("Push non supportato dal browser", true); return;
+  }
+  if (!currentLegaId || !currentUser) {
+    toast("Entra in una lega per attivare le notifiche", true); return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") { toast("Notifiche non autorizzate", true); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+    });
+    const res = await fetch("/.netlify/functions/push-subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subscription: sub.toJSON(), legaId: currentLegaId, uid: currentUser.uid })
+    });
+    if (!res.ok) throw new Error("Server error");
+    toast("🔔 Notifiche attivate!");
+    _updatePushBtn(true);
+  } catch(e) {
+    console.error(e);
+    toast("Errore attivazione notifiche", true);
+  }
+}
+
+async function unsubscribeFromPush() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();
+    toast("🔕 Notifiche disattivate");
+    _updatePushBtn(false);
+  } catch(e) {
+    toast("Errore disattivazione notifiche", true);
+  }
+}
+
+async function _updatePushBtn(subscribed) {
+  const btn = document.getElementById("btnPushToggle");
+  if (!btn) return;
+  btn.textContent = subscribed ? "🔕 Disattiva notifiche" : "🔔 Attiva notifiche";
+  btn.onclick = subscribed ? unsubscribeFromPush : subscribeToPush;
+}
+
+async function initPushBtn() {
+  const btn = document.getElementById("btnPushToggle");
+  if (!btn || !("PushManager" in window)) {
+    if (btn) btn.style.display = "none";
+    return;
+  }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    _updatePushBtn(!!sub);
+  } catch(e) {
+    if (btn) btn.style.display = "none";
+  }
 }
 
 // ── SOSTITUZIONI ─────────────────────────────────────────────
@@ -2818,6 +3006,7 @@ function entraInLega(legaId, legaState, legaMeta) {
   if (currentUser) addLegaToUser(currentUser.uid, legaId, legaMeta?.nome || legaId);
   listenGlobal(); listenLega(legaId);
   navigate("home");
+  initPushBtn();
 }
 
 function exitLega() {
@@ -3633,20 +3822,30 @@ function _renderSquadraRosa() {
   const ruolo = _squadraFiltroRuolo;
   const bozza = _squadraBozza || {P:[],D:[],C:[],A:[]};
   const arr   = bozza[ruolo] || [];
+  const canBeCap = ruolo !== 'A'; // gli attaccanti non possono essere capitano
+  const capAttuale = _squadraBozzaCap;
 
   if (!arr.length) {
     listEl.innerHTML = `<div class="squadra-rosa-empty">Nessun ${_ruoloLabel(ruolo).toLowerCase()} selezionato</div>`;
     return;
   }
 
-  listEl.innerHTML = arr.map((g,i) => `
-    <div class="squadra-rosa-item">
+  listEl.innerHTML = arr.map((g,i) => {
+    const isCap = canBeCap && capAttuale && capAttuale.nome === g.nome && capAttuale.nazione === g.nazione;
+    const nomeQ = g.nome.replace(/"/g,'&quot;');
+    const nazQ  = g.nazione.replace(/"/g,'&quot;');
+    return `
+    <div class="squadra-rosa-item${isCap ? ' is-captain' : ''}">
       <span class="squadra-rosa-num">${i+1}</span>
       <span class="squadra-rosa-naz">${g.nazione}</span>
       <span class="squadra-rosa-nome">${g.nome}</span>
-      <button class="squadra-rosa-remove" data-nome="${g.nome.replace(/"/g,'&quot;')}"
-        data-naz="${g.nazione.replace(/"/g,'&quot;')}" data-ruolo="${ruolo}" title="Rimuovi">✕</button>
-    </div>`).join('');
+      ${canBeCap ? `<button class="squadra-rosa-cap${isCap ? ' active' : ''}"
+        data-cnome="${nomeQ}" data-cnaz="${nazQ}" data-cruolo="${ruolo}"
+        title="${isCap ? 'Rimuovi capitano' : 'Imposta come capitano'}">⭐</button>` : ''}
+      <button class="squadra-rosa-remove" data-nome="${nomeQ}"
+        data-naz="${nazQ}" data-ruolo="${ruolo}" title="Rimuovi">✕</button>
+    </div>`;
+  }).join('');
 }
 
 function _renderSquadraCapitano() {
@@ -3655,31 +3854,27 @@ function _renderSquadraCapitano() {
   if (!section || !listEl) return;
 
   const bozza = _squadraBozza || {P:[],D:[],C:[],A:[]};
-  // Tutti i giocatori non-attaccanti selezionati
-  const candidati = [
-    ...(bozza.P||[]).map(g=>({...g,ruolo:'P'})),
-    ...(bozza.D||[]).map(g=>({...g,ruolo:'D'})),
-    ...(bozza.C||[]).map(g=>({...g,ruolo:'C'})),
-  ];
+  const hasCandidati = [...(bozza.P||[]),...(bozza.D||[]),...(bozza.C||[])].length > 0;
 
-  if (!candidati.length) { section.style.display = 'none'; return; }
+  if (!hasCandidati) { section.style.display = 'none'; return; }
   section.style.display = '';
 
-  const capAttuale = _squadraBozzaCap;
-
-  listEl.innerHTML = candidati.map(g => {
-    const isSelected = capAttuale && capAttuale.nome === g.nome && capAttuale.nazione === g.nazione;
-    return `<div class="squadra-cap-item ${isSelected ? 'selected' : ''}"
-      data-cnome="${g.nome.replace(/"/g,'&quot;')}"
-      data-cnaz="${g.nazione.replace(/"/g,'&quot;')}"
-      data-cruolo="${g.ruolo}"
-      title="${isSelected ? 'Capitano attuale – clicca per rimuovere' : 'Scegli come capitano'}">
-      <span class="squadra-cap-icon">${_ruoloIcon(g.ruolo)}</span>
-      <span class="squadra-cap-naz">${g.nazione}</span>
-      <span class="squadra-cap-nome">${g.nome}</span>
-      ${isSelected ? '<span class="squadra-cap-star">⭐</span>' : ''}
+  const cap = _squadraBozzaCap;
+  if (cap) {
+    listEl.innerHTML = `<div class="squadra-cap-summary selected">
+      <span class="squadra-cap-summary-role">${_ruoloIcon(cap.ruolo)}</span>
+      <span class="squadra-cap-summary-name">⭐ ${cap.nome}</span>
+      <span class="squadra-cap-summary-naz">${cap.nazione}</span>
+      <button class="squadra-cap-remove-btn"
+        data-cnome="${cap.nome.replace(/"/g,'&quot;')}"
+        data-cnaz="${cap.nazione.replace(/"/g,'&quot;')}"
+        title="Rimuovi capitano">✕</button>
     </div>`;
-  }).join('');
+  } else {
+    listEl.innerHTML = `<div class="squadra-cap-summary empty">
+      Nessun capitano · clicca ⭐ su un giocatore (P/D/C)
+    </div>`;
+  }
 }
 
 function _bindSquadraEvents(deadline) {
@@ -3748,6 +3943,23 @@ function _bindSquadraEvents(deadline) {
 
   // Click rimuovi dalla rosa
   document.getElementById("squadraRosaList")?.addEventListener("click", e => {
+    // Click sul bottone ⭐ capitano inline
+    const capBtn = e.target.closest(".squadra-rosa-cap");
+    if (capBtn) {
+      const { cnome, cnaz, cruolo } = capBtn.dataset;
+      if (_squadraBozzaCap && _squadraBozzaCap.nome === cnome && _squadraBozzaCap.nazione === cnaz) {
+        _squadraBozzaCap = null;
+      } else {
+        _squadraBozzaCap = { nome: cnome, nazione: cnaz, ruolo: cruolo };
+        // Animazione pop
+        capBtn.classList.add('active', 'pop');
+        setTimeout(() => capBtn.classList.remove('pop'), 300);
+      }
+      _renderSquadraRosa();
+      _renderSquadraCapitano();
+      return;
+    }
+    // Click sul bottone ✕ rimuovi giocatore
     const btn = e.target.closest(".squadra-rosa-remove");
     if (!btn) return;
     const { nome, naz, ruolo } = btn.dataset;
@@ -3761,17 +3973,12 @@ function _bindSquadraEvents(deadline) {
     _renderSquadraUI();
   });
 
-  // Click capitano
+  // Click ✕ rimuovi capitano dal riepilogo
   document.getElementById("squadraCapList")?.addEventListener("click", e => {
-    const item = e.target.closest(".squadra-cap-item");
-    if (!item) return;
-    const { cnome, cnaz, cruolo } = item.dataset;
-    // Toggle: se già capitano, deseleziona
-    if (_squadraBozzaCap && _squadraBozzaCap.nome === cnome && _squadraBozzaCap.nazione === cnaz) {
-      _squadraBozzaCap = null;
-    } else {
-      _squadraBozzaCap = { nome: cnome, nazione: cnaz, ruolo: cruolo };
-    }
+    const btn = e.target.closest(".squadra-cap-remove-btn");
+    if (!btn) return;
+    _squadraBozzaCap = null;
+    _renderSquadraRosa();
     _renderSquadraCapitano();
   });
 

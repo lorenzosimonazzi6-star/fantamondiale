@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(del \"C:\\\\Users\\\\lorenzo.simonazzi\\\\OneDrive - Intellera\\\\Documents\\\\Personale\\\\Fantacalcio\\\\Fanta Mondiale\\\\fantamondiale_v6\\\\.claude\\\\worktrees\\\\quirky-swirles-f95030\\\\_redirects\")",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(python3)",
+      "Bash(perl -ne 's/<[^>]*>//g; s/&nbsp;/ /g; s/&lt;/</g; s/&gt;/>/g; s/&amp;/\\\\&/g; print if /[a-zA-Z0-9À-ÿ]/')",
+      "Bash(node -e ' *)",
+      "Bash(cd \"/c/Users/lorenzo.simonazzi/OneDrive - Intellera/Documents/Personale/Fantacalcio/Fanta Mondiale/fantamondiale_v6/.claude/worktrees/quirky-swirles-f95030\" && ls *.html)",
+      "Bash(node --check app.js)",
+      "Bash(ls -la \"C:\\\\Users\\\\lorenzo.simonazzi\\\\OneDrive - Intellera\\\\Documents\\\\Personale\\\\Fantacalcio\\\\Fanta Mondiale\\\\fantamondiale_v6\\\\.claude\\\\worktrees\\\\quirky-swirles-f95030\\\\\" | head -30)",
+      "Bash(node -e \"const crypto=require\\('crypto'\\); const {publicKey,privateKey}=crypto.generateKeyPairSync\\('ec',{namedCurve:'prime256v1'}\\); console.log\\('PUB:',publicKey.export\\({type:'spki',format:'der'}\\).toString\\('base64url'\\).slice\\(0,87\\)\\); console.log\\('PRI:',privateKey.export\\({type:'pkcs8',format:'der'}\\).toString\\('base64url'\\).slice\\(-43\\)\\);\")",
+      "Bash(npx --yes web-push generate-vapid-keys)",
+      "Bash(cat package.json)",
+      "Bash(cat netlify/functions/package.json)"
+    ]
+  }
+}

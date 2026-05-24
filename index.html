@@ -601,6 +601,28 @@
               <div id="sostituzioniForm"></div>
             </div>
 
+            <div class="admin-card" id="adminPushCard">
+              <h3><span class="material-symbols-outlined">notifications_active</span> Notifiche Push</h3>
+              <p class="hint">Invia una notifica push a tutti i partecipanti che l'hanno attivata.</p>
+              <div id="pushSubCount" class="hint" style="margin-bottom:12px;color:var(--accent)"></div>
+              <div class="field-group" style="margin-bottom:8px">
+                <label>Titolo</label>
+                <input type="text" id="pushTitle" value="Fantasy Arena" placeholder="Titolo notifica" maxlength="80">
+              </div>
+              <div class="field-group" style="margin-bottom:12px">
+                <label>Messaggio</label>
+                <input type="text" id="pushBody" placeholder="Testo notifica" maxlength="200" value="Voti disponibili! Controlla la classifica 🏆">
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <button class="btn-primary" id="btnSendPush">
+                  <span class="material-symbols-outlined">send</span> Invia a tutti
+                </button>
+                <button class="btn-sec" id="btnPushPresetVoti" style="font-size:12px;padding:5px 10px">⚡ "Voti pronti"</button>
+                <button class="btn-sec" id="btnPushPresetClassifica" style="font-size:12px;padding:5px 10px">🏆 "Classifica aggiornata"</button>
+              </div>
+              <div id="pushSendResult" style="margin-top:10px;font-size:12px"></div>
+            </div>
+
             <div class="admin-card admin-card-danger" style="grid-column: 1 / -1">
               <h3><span class="material-symbols-outlined">delete_forever</span> <span data-i18n="admin.danger">Zona Pericolosa</span></h3>
               <p class="hint">Questa azione è <strong>irreversibile</strong>. La lega, tutti i partecipanti, le rose e i voti verranno eliminati definitivamente.</p>

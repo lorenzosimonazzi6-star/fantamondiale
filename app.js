@@ -972,6 +972,59 @@ function renderAdmin(){
   renderSostituzioni();
   populateSel("selectPartecipanteImport",state.partecipanti,"nome","id","– Seleziona –","");
   renderRoseStatus();
+  loadPushSubCount();
+}
+
+// ── ADMIN PUSH NOTIFICATIONS ─────────────────────────────
+async function loadPushSubCount() {
+  const el = document.getElementById("pushSubCount");
+  if (!el || !currentLegaId || !window._db) return;
+  try {
+    const snap = await new Promise(resolve =>
+      window._onVal(window._ref(window._db, `leghe/${currentLegaId}/pushSubscriptions`), resolve, { onlyOnce: true })
+    );
+    const count = snap.val() ? Object.keys(snap.val()).length : 0;
+    el.textContent = count
+      ? `🔔 ${count} partecipant${count !== 1 ? "i" : "e"} con notifiche attive`
+      : "Nessun partecipante ha attivato le notifiche";
+  } catch(e) { el.textContent = ""; }
+}
+
+async function sendAdminPush(title, body) {
+  const t_ = title || document.getElementById("pushTitle")?.value?.trim() || "Fantasy Arena";
+  const b_ = body  || document.getElementById("pushBody")?.value?.trim() || "";
+  const resEl = document.getElementById("pushSendResult");
+  const btn   = document.getElementById("btnSendPush");
+
+  if (!currentLegaId) { toast("Nessuna lega attiva", true); return; }
+  if (!b_) { toast("Inserisci un messaggio", true); return; }
+
+  if (btn) { btn.disabled = true; btn.innerHTML = "⏳ Invio..."; }
+  if (resEl) resEl.textContent = "";
+
+  try {
+    const res = await fetch("/.netlify/functions/push-send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        legaId: currentLegaId,
+        title: t_,
+        body: b_,
+        url: `${location.origin}${location.pathname}?lega=${currentLegaId}`,
+        secret: "push"   // corrisponde a ADMIN_PUSH_SECRET su Netlify
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (resEl) resEl.innerHTML = `<span style="color:var(--green)">✓ Inviate: ${data.sent ?? "?"} · Fallite: ${data.failed ?? 0}</span>`;
+    toast(`🔔 Push inviata a ${data.sent ?? "?"} utenti!`);
+  } catch(e) {
+    if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Errore: ${e.message}</span>`;
+    toast("Errore invio push", true);
+    console.error(e);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<span class="material-symbols-outlined">send</span> Invia a tutti'; }
+  }
 }
 
 function renderGiornataCorrenteAdmin() {
@@ -1012,6 +1065,14 @@ async function eliminaLega() {
 document.addEventListener("click", e => {
   if (e.target && e.target.id === "btnResetPartecipanti") resetPartecipantiERose();
   if (e.target && e.target.id === "btnEliminaLega") eliminaLega();
+  if (e.target && e.target.id === "btnSendPush") sendAdminPush();
+  if (e.target && e.target.id === "btnPushPresetVoti") {
+    const gLabel = GIORNATE[globalState.giornataCorrente || "1"];
+    sendAdminPush("⚽ Voti disponibili!", `I voti della ${gLabel} sono pronti. Controlla la classifica!`);
+  }
+  if (e.target && e.target.id === "btnPushPresetClassifica") {
+    sendAdminPush("🏆 Classifica aggiornata!", "La classifica è stata aggiornata. Vieni a vedere la tua posizione!");
+  }
 });
 
 function renderRoseStatus() {

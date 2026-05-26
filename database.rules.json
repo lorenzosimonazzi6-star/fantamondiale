@@ -14,6 +14,13 @@
       ".read": true,
 
       "$legaId": {
+        // Scrittura al nodo radice della lega: permette creazione (prima volta)
+        // e cancellazione/modifica completa da parte dell'adminUid
+        ".write": "auth != null && (
+          !data.exists() ||
+          data.child('meta').child('adminUid').val() === auth.uid
+        )",
+
         // Meta: leggibile da tutti, scrivibile solo dall'adminUid
         "meta": {
           ".read": true,
@@ -30,7 +37,7 @@
             root.child('leghe').child($legaId).child('meta').child('adminUid').val() === auth.uid"
         },
 
-        // Eventuali altri path sotto una lega: solo adminUid
+        // Eventuali altri path sotto una lega (chat, pushSubscriptions, ecc.): solo adminUid
         "$other": {
           ".read": true,
           ".write": "auth != null &&

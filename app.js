@@ -1058,7 +1058,11 @@ async function eliminaLega() {
     toast("Lega eliminata.");
     exitLega();
   } catch(e) {
-    toast("Errore durante l'eliminazione: " + e.message, true);
+    console.error("eliminaLega error:", e);
+    const msg = e.code === "PERMISSION_DENIED"
+      ? "Permesso negato — assicurati di essere l'admin e di aver aggiornato le regole Firebase."
+      : "Errore durante l'eliminazione: " + e.message;
+    toast(msg, true);
   }
 }
 

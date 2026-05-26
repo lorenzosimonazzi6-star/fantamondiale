@@ -1429,8 +1429,9 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 
 /* ── Push notification button ── */
 .nav-push-btn {
-  background: none; border: none; cursor: pointer; font-size: 17px;
-  padding: 6px 8px; border-radius: 8px; transition: background .15s;
-  color: var(--text1);
+  background: none; border: none; cursor: pointer;
+  font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600;
+  padding: 8px 16px; border-radius: 8px; transition: var(--trans);
+  color: var(--text2); white-space: nowrap;
 }
-.nav-push-btn:hover { background: rgba(255,255,255,.08); }
+.nav-push-btn:hover { color: var(--text); background: rgba(255,255,255,.05); transform: translateY(-1px); }

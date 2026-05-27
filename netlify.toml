@@ -1,6 +1,7 @@
 [build]
   publish = "."
   functions = "netlify/functions"
+  command = "npm install"
 
 [build.environment]
   SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES = "AIzaSyCSYGnmnlZvh-vNs-ouHmAht5Tdf9XoGH8"
@@ -60,5 +61,5 @@
   force  = true
 
 # Scheduled function — gira ogni 5 minuti
-# [functions."scheduled-poller"]
-#  schedule = "*/5 * * * *"
+[functions."scheduled-poller"]
+  schedule = "*/15 * * * *"

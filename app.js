@@ -1717,10 +1717,12 @@ function getEffectiveRosa(partId, gId) {
   let rosa = JSON.parse(JSON.stringify(base));
   const giornataNum = Number(gId);
   const allSost = getSostEffective(partId);
+  const capitano = state.partecipanti?.find(p => p.id === partId)?.capitanoGiocatore || null;
   for (const [fIdStr, sosts] of Object.entries(allSost)) {
     const fId = Number(fIdStr);
     if (giornataNum <= fId) continue; // finestra N vale da giornata N+1
     for (const s of (sosts || [])) {
+      if (capitano && s.outNome === capitano) continue; // il capitano non può essere sostituito
       const arr = rosa[s.ruolo];
       if (!arr) continue;
       const idx = arr.findIndex(g => g.nome === s.outNome && g.nazione === s.outNazione);
@@ -1946,10 +1948,12 @@ function populateSostOut(ruoloSel) {
   const rosa   = state.rose[pid];
   if (!rosa || !ruolo) return;
 
+  const capitanoNomeAdmin = state.partecipanti?.find(p => p.id === pid)?.capitanoGiocatore || null;
   outSel.innerHTML = `<option value="">– Seleziona –</option>` +
-    (rosa[ruolo] || []).map(g =>
-      `<option value="${g.nome}" data-naz="${g.nazione}">${g.nome} (${g.nazione})</option>`
-    ).join("");
+    (rosa[ruolo] || [])
+      .filter(g => g.nome !== capitanoNomeAdmin)  // il capitano non può essere sostituito
+      .map(g => `<option value="${g.nome}" data-naz="${g.nazione}">${g.nome} (${g.nazione})</option>`)
+      .join("");
   inSel.innerHTML = `<option value="">– prima seleziona OUT –</option>`;
 
   // reset nuovo box
@@ -3983,9 +3987,12 @@ function renderSostSelfService() {
   }
 }
 
-function _buildOutOptions(ruolo, rosaBase) {
+function _buildOutOptions(ruolo, rosaBase, capitanoNome) {
   const arr = rosaBase[ruolo] || [];
-  return arr.map(g => `<option value="${g.nome}|${g.nazione}">${g.nome} (${g.nazione})</option>`).join('');
+  return arr
+    .filter(g => g.nome !== capitanoNome)  // il capitano non può essere sostituito
+    .map(g => `<option value="${g.nome}|${g.nazione}">${g.nome} (${g.nazione})</option>`)
+    .join('');
 }
 
 function _buildInOptions(ruolo, nazione, rosaBase) {
@@ -4009,8 +4016,11 @@ function _bindSostForm(partId, uid, finestraId, rosaBase) {
   const btnSalva = document.getElementById("btnSalvaSost");
   if (!selRuolo || !selOut || !selIn || !btnSalva) return;
 
+  const part = state.partecipanti?.find(p => p.id === partId);
+  const capitanoNome = part?.capitanoGiocatore || null;
+
   const aggiornaOut = () => {
-    selOut.innerHTML = `<option value="">– seleziona –</option>` + _buildOutOptions(selRuolo.value, rosaBase);
+    selOut.innerHTML = `<option value="">– seleziona –</option>` + _buildOutOptions(selRuolo.value, rosaBase, capitanoNome);
     selIn.innerHTML  = `<option value="">– seleziona –</option>`;
     selIn.disabled   = true;
     btnSalva.disabled = true;
@@ -4034,6 +4044,7 @@ function _bindSostForm(partId, uid, finestraId, rosaBase) {
     const [outNome, outNazione] = (selOut.value || "").split("|");
     const inNome = selIn.value;
     if (!ruolo || !outNome || !outNazione || !inNome) { toast("Compila tutti i campi!", true); return; }
+    if (capitanoNome && outNome === capitanoNome) { toast("Non puoi sostituire il capitano!", true); return; }
     await _saveSostSelfService(uid, finestraId, { outNome, outNazione, ruolo, inNome, inNazione: outNazione });
   });
 }

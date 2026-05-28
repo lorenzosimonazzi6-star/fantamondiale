@@ -343,20 +343,9 @@ function calcolaTotGiocatore(nomeGioc, ruolo, nazione, partId, soloGiornata) {
   return Math.round(tot * 10) / 10;
 }
 
-function calcolaPuntiRosa(partId) {
-  const rosa = state.rose[partId];
-  if (!rosa) return 0;
-  let tot = 0;
-  for (const [ruolo, arr] of Object.entries(rosa)) {
-    for (const g of arr) {
-      tot += calcolaTotGiocatore(g.nome, ruolo, g.nazione, partId, null);
-    }
-  }
-  return Math.round(tot * 10) / 10;
-}
-
 function calcolaPuntiGiornata(partId, gId) {
-  const rosa = state.rose[partId];
+  // Usa la rosa effettiva (con sostituzioni applicate) per la giornata specifica
+  const rosa = getEffectiveRosa(partId, gId) || state.rose[partId];
   if (!rosa) return 0;
   let tot = 0;
   for (const [ruolo, arr] of Object.entries(rosa)) {
@@ -364,6 +353,29 @@ function calcolaPuntiGiornata(partId, gId) {
       tot += calcolaTotGiocatore(g.nome, ruolo, g.nazione, partId, gId);
     }
   }
+  return Math.round(tot * 10) / 10;
+}
+
+function calcolaPuntiRosa(partId) {
+  // Somma calcolaPuntiGiornata per ogni giornata con voti presenti
+  // così le sostituzioni vengono applicate giornata per giornata
+  const votiNaz = globalState.voti || {};
+  const giornateConVoti = new Set();
+  for (const naz of Object.values(votiNaz)) {
+    for (const gId of Object.keys(naz)) giornateConVoti.add(gId);
+  }
+  if (!giornateConVoti.size) {
+    // Fallback: rosa base senza giornate
+    const rosa = state.rose[partId];
+    if (!rosa) return 0;
+    let tot = 0;
+    for (const [ruolo, arr] of Object.entries(rosa)) {
+      for (const g of arr) tot += calcolaTotGiocatore(g.nome, ruolo, g.nazione, partId, null);
+    }
+    return Math.round(tot * 10) / 10;
+  }
+  let tot = 0;
+  for (const gId of giornateConVoti) tot += calcolaPuntiGiornata(partId, gId);
   return Math.round(tot * 10) / 10;
 }
 
@@ -1653,9 +1665,85 @@ const FINESTRE = [
 ];
 const MAX_SOST_TOTALI = 4;
 
+// Timing finestre: open = kickoff prima partita giornata N (UTC)
+//                 close = kickoff prima partita giornata N+1 (UTC)
+// Le sostituzioni effettuate nella finestra N valgono dalla giornata N+1 in poi
+const FINESTRE_TIMING = {
+  1: { open: "2026-06-11T19:00:00Z", close: "2026-06-18T16:00:00Z", label: "Finestra G1 → G2" },
+  2: { open: "2026-06-18T16:00:00Z", close: "2026-06-24T19:00:00Z", label: "Finestra G2 → G3" },
+  3: { open: "2026-06-24T19:00:00Z", close: null,                    label: "Finestra G3 → Eliminatorie" },
+};
+
 // Stato UI locale per sostituzioni (non salvato)
 let _sostSelectedPart = "";
 let _finestreAperte = {}; // { "pid_fid": true }
+
+// Stato globale player self-service sost (sincronizzato da Firebase)
+// { [uid]: { [finestraId]: [ { outNome, outNazione, ruolo, inNome, inNazione } ] } }
+let _playerSostState = {};
+let _playerSostUnsubscribe = null;
+
+// Ritorna l'id della finestra attualmente aperta (1|2|3) o null
+function getCurrentFinestraAperta() {
+  const now = Date.now();
+  for (const [id, f] of Object.entries(FINESTRE_TIMING)) {
+    const openMs  = new Date(f.open).getTime();
+    const closeMs = f.close ? new Date(f.close).getTime() : Infinity;
+    if (now >= openMs && now < closeMs) return Number(id);
+  }
+  return null;
+}
+
+// Sostituzioni effettive per un partecipante:
+// le sost. admin (state.sostituzioni) hanno priorità su quelle self-service
+function getSostEffective(partId) {
+  const uid = state.partecipanti?.find(p => p.id === partId)?.uid;
+  const adminSost  = state.sostituzioni?.[partId] || {};
+  const playerSost = uid ? (_playerSostState[uid] || {}) : {};
+  const merged = {};
+  const allFid = new Set([...Object.keys(adminSost), ...Object.keys(playerSost)]);
+  for (const fId of allFid) {
+    const a = adminSost[fId];
+    merged[fId] = (Array.isArray(a) && a.length > 0) ? a : (playerSost[fId] || []);
+  }
+  return merged;
+}
+
+// Rosa effettiva per un partecipante in una giornata specifica (applica sost.)
+// Finestra N vale dalla giornata N+1 in poi
+function getEffectiveRosa(partId, gId) {
+  const base = state.rose[partId];
+  if (!base) return null;
+  let rosa = JSON.parse(JSON.stringify(base));
+  const giornataNum = Number(gId);
+  const allSost = getSostEffective(partId);
+  for (const [fIdStr, sosts] of Object.entries(allSost)) {
+    const fId = Number(fIdStr);
+    if (giornataNum <= fId) continue; // finestra N vale da giornata N+1
+    for (const s of (sosts || [])) {
+      const arr = rosa[s.ruolo];
+      if (!arr) continue;
+      const idx = arr.findIndex(g => g.nome === s.outNome && g.nazione === s.outNazione);
+      if (idx !== -1) arr[idx] = { nome: s.inNome, nazione: s.inNazione };
+    }
+  }
+  return rosa;
+}
+
+// Listener Firebase per playerSostituzioni di tutta la lega
+function subscribePlayerSostituzioni(legaId) {
+  if (_playerSostUnsubscribe) { _playerSostUnsubscribe(); _playerSostUnsubscribe = null; }
+  if (!window._onVal || !window._db) return;
+  const path = window._ref(window._db, `leghe/${legaId}/playerSostituzioni`);
+  _playerSostUnsubscribe = window._onVal(path, snap => {
+    _playerSostState = snap.val() || {};
+    // Re-render se siamo nella pagina classifica o giornata
+    const activePage = document.querySelector(".page.active")?.id;
+    if (activePage === "page-classifica") renderClassifica();
+    if (activePage === "page-giornata")   renderGiornata();
+    if (activePage === "page-squadra")    renderSostSelfService();
+  });
+}
 
 function getSostituzioniPartecipante(partId) {
   if (!state.sostituzioni) state.sostituzioni = {};
@@ -3076,6 +3164,7 @@ function entraInLega(legaId, legaState, legaMeta) {
   // Add to user leghe if logged in
   if (currentUser) addLegaToUser(currentUser.uid, legaId, legaMeta?.nome || legaId);
   listenGlobal(); listenLega(legaId);
+  subscribePlayerSostituzioni(legaId);
   navigate("home");
   initPushBtn();
 }
@@ -3757,6 +3846,7 @@ function renderSquadraPage() {
   _startTimer();
   _renderSquadraUI();
   _bindSquadraEvents(deadline);
+  if (deadline) renderSostSelfService();
 }
 
 function _getMyPartId() {
@@ -3768,6 +3858,204 @@ function _getMyPartId() {
   const nome = currentUser.displayName || currentUser.email?.split('@')[0] || "Giocatore";
   const byNome = state.partecipanti.find(p => p.nome === nome);
   return byNome ? byNome.id : null;
+}
+
+// ── SOSTITUZIONI SELF-SERVICE ─────────────────────────────────
+
+function renderSostSelfService() {
+  const wrap = document.getElementById("squadraRosaSolo");
+  if (!wrap) return;
+
+  const partId = _getMyPartId();
+  if (!partId || !currentUser) {
+    wrap.innerHTML = `<p class="hint" style="margin-top:24px">Accedi per gestire le tue sostituzioni.</p>`;
+    return;
+  }
+
+  const finestraId = getCurrentFinestraAperta();
+  const uid        = currentUser.uid;
+  const mySost     = _playerSostState[uid] || {};
+  const adminSost  = state.sostituzioni?.[partId] || {};
+  const rosaBase   = state.rose[partId];
+
+  // Conta sost totali già fatte (player + admin per ogni finestra)
+  const sostTotali = Object.values(getSostEffective(partId))
+    .reduce((tot, arr) => tot + (arr?.length || 0), 0);
+  const rimanenti  = MAX_SOST_TOTALI - sostTotali;
+
+  // Header stato
+  let headerHtml = `<div class="sost-self-header">
+    <h3 class="sost-self-title">🔄 Le mie Sostituzioni</h3>
+    <span class="sost-self-counter">${sostTotali}/${MAX_SOST_TOTALI} usate · ${rimanenti} rimanenti</span>
+  </div>`;
+
+  // Stato finestra
+  let finestraHtml = "";
+  if (finestraId) {
+    const f = FINESTRE_TIMING[finestraId];
+    const closeStr = f.close
+      ? new Date(f.close).toLocaleString("it-IT", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" })
+      : "TBD";
+    finestraHtml = `<div class="sost-finestra-badge open">
+      ✅ ${f.label} aperta · chiude il ${closeStr}
+    </div>`;
+  } else {
+    // Determina prossima finestra
+    const now = Date.now();
+    const prossima = Object.entries(FINESTRE_TIMING).find(([, f]) => new Date(f.open).getTime() > now);
+    if (prossima) {
+      const [, fp] = prossima;
+      const openStr = new Date(fp.open).toLocaleString("it-IT", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
+      finestraHtml = `<div class="sost-finestra-badge closed">⏳ Finestra chiusa · prossima apertura il ${openStr}</div>`;
+    } else {
+      finestraHtml = `<div class="sost-finestra-badge closed">⏹ Tutte le finestre di sostituzione sono terminate.</div>`;
+    }
+  }
+
+  // Sostituzioni già effettuate (per tutte le finestre)
+  let historyHtml = "";
+  for (const [fIdStr, sosts] of Object.entries(getSostEffective(partId))) {
+    if (!sosts?.length) continue;
+    const fId   = Number(fIdStr);
+    const label = FINESTRE_TIMING[fId]?.label || `Finestra ${fId}`;
+    const isAdmin = (Array.isArray(adminSost[fId]) && adminSost[fId].length > 0);
+    historyHtml += `<div class="sost-history-group">
+      <div class="sost-history-label">${label}${isAdmin ? ' <span class="sost-admin-badge">admin</span>' : ''}</div>
+      ${sosts.map(s => `
+        <div class="sost-history-row">
+          <span class="sost-out">${_ruoloIcon(s.ruolo)} ${s.outNome} <span class="sost-naz">${s.outNazione}</span></span>
+          <span class="sost-arrow">→</span>
+          <span class="sost-in">${_ruoloIcon(s.ruolo)} ${s.inNome} <span class="sost-naz">${s.inNazione}</span></span>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  // Form nuova sostituzione (solo se finestra aperta e rimanenti > 0)
+  let formHtml = "";
+  if (finestraId && rimanenti > 0 && rosaBase) {
+    // Controlla se il ruolo è già stato usato in questa finestra
+    const ruoliUsatiInFinestra = (getSostEffective(partId)[finestraId] || []).map(s => s.ruolo);
+
+    // Build selects per ogni ruolo non ancora usato
+    const ruoliDisponibili = Object.entries(ROSA_REQUISITI)
+      .filter(([r]) => !ruoliUsatiInFinestra.includes(r))
+      .map(([r]) => r);
+
+    if (ruoliDisponibili.length === 0) {
+      formHtml = `<p class="hint">Hai già usato un cambio per ogni ruolo in questa finestra.</p>`;
+    } else {
+      // Select ruolo
+      const ruoloOpts = ruoliDisponibili.map(r =>
+        `<option value="${r}">${_ruoloIcon(r)} ${_ruoloLabel(r)}</option>`
+      ).join('');
+
+      formHtml = `
+        <div class="sost-form" id="sostSelfForm">
+          <div class="sost-form-title">➕ Nuova sostituzione (${FINESTRE_TIMING[finestraId].label})</div>
+          <div class="sost-form-row">
+            <label>Ruolo</label>
+            <select id="sostFormRuolo" class="sost-select">${ruoloOpts}</select>
+          </div>
+          <div class="sost-form-row">
+            <label>Esci</label>
+            <select id="sostFormOut" class="sost-select"><option value="">– seleziona –</option></select>
+          </div>
+          <div class="sost-form-row">
+            <label>Entra</label>
+            <select id="sostFormIn" class="sost-select" disabled><option value="">– seleziona –</option></select>
+          </div>
+          <button class="btn-primary" id="btnSalvaSost" disabled style="margin-top:12px">💾 Conferma sostituzione</button>
+        </div>`;
+    }
+  }
+
+  wrap.innerHTML = `
+    <div class="sost-self-wrap">
+      ${headerHtml}
+      ${finestraHtml}
+      ${historyHtml ? `<div class="sost-history">${historyHtml}</div>` : ''}
+      ${formHtml}
+    </div>`;
+
+  // Popola select "Esci" al cambio ruolo, e bind eventi form
+  if (finestraId && rimanenti > 0 && rosaBase) {
+    _bindSostForm(partId, uid, finestraId, rosaBase);
+  }
+}
+
+function _buildOutOptions(ruolo, rosaBase) {
+  const arr = rosaBase[ruolo] || [];
+  return arr.map(g => `<option value="${g.nome}|${g.nazione}">${g.nome} (${g.nazione})</option>`).join('');
+}
+
+function _buildInOptions(ruolo, nazione, rosaBase) {
+  // Giocatori noti dello stesso ruolo e stessa nazione, NON già in rosa
+  const inRosa = new Set((rosaBase[ruolo] || []).map(g => g.nome));
+  const candidati = (globalState.giocatoriSquadra || {});
+  const lista = [];
+  for (const [nome, info] of Object.entries(candidati)) {
+    if (info.ruolo === ruolo && info.nazione === nazione && !inRosa.has(nome)) {
+      lista.push(nome);
+    }
+  }
+  if (!lista.length) return `<option value="">Nessun giocatore disponibile</option>`;
+  return lista.map(n => `<option value="${n}">${n}</option>`).join('');
+}
+
+function _bindSostForm(partId, uid, finestraId, rosaBase) {
+  const selRuolo = document.getElementById("sostFormRuolo");
+  const selOut   = document.getElementById("sostFormOut");
+  const selIn    = document.getElementById("sostFormIn");
+  const btnSalva = document.getElementById("btnSalvaSost");
+  if (!selRuolo || !selOut || !selIn || !btnSalva) return;
+
+  const aggiornaOut = () => {
+    selOut.innerHTML = `<option value="">– seleziona –</option>` + _buildOutOptions(selRuolo.value, rosaBase);
+    selIn.innerHTML  = `<option value="">– seleziona –</option>`;
+    selIn.disabled   = true;
+    btnSalva.disabled = true;
+  };
+
+  const aggiornaIn = () => {
+    const [nome, nazione] = (selOut.value || "").split("|");
+    if (!nome || !nazione) { selIn.disabled = true; btnSalva.disabled = true; return; }
+    selIn.innerHTML = `<option value="">– seleziona –</option>` + _buildInOptions(selRuolo.value, nazione, rosaBase);
+    selIn.disabled  = false;
+    btnSalva.disabled = true;
+  };
+
+  aggiornaOut();
+  selRuolo.addEventListener("change", aggiornaOut);
+  selOut.addEventListener("change", aggiornaIn);
+  selIn.addEventListener("change", () => { btnSalva.disabled = !selIn.value; });
+
+  btnSalva.addEventListener("click", async () => {
+    const ruolo = selRuolo.value;
+    const [outNome, outNazione] = (selOut.value || "").split("|");
+    const inNome = selIn.value;
+    if (!ruolo || !outNome || !outNazione || !inNome) { toast("Compila tutti i campi!", true); return; }
+    await _saveSostSelfService(uid, finestraId, { outNome, outNazione, ruolo, inNome, inNazione: outNazione });
+  });
+}
+
+async function _saveSostSelfService(uid, finestraId, nuovaSost) {
+  if (!currentLegaId || !window._db || !window._set || !window._ref) {
+    toast("Errore connessione Firebase", true); return;
+  }
+  // Leggi sost correnti per questa finestra
+  const existing = (_playerSostState[uid]?.[finestraId]) || [];
+  const updated  = [...existing, nuovaSost];
+  try {
+    await window._set(
+      window._ref(window._db, `leghe/${currentLegaId}/playerSostituzioni/${uid}/${finestraId}`),
+      updated
+    );
+    toast("✅ Sostituzione salvata!");
+    // _playerSostState verrà aggiornato dal listener Firebase
+  } catch(e) {
+    console.error("_saveSostSelfService error:", e);
+    toast("Errore salvataggio: " + (e.message || e), true);
+  }
 }
 
 function _ruoloIcon(r) {

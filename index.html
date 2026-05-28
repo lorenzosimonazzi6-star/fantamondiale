@@ -68,7 +68,7 @@
     "author": {
       "@type": "Person",
       "name": "Lorenzo Simonazzi"
-    },
+    }
   }
   </script>
 
@@ -211,16 +211,10 @@
 <body>
   <div id="app">
     <nav class="nav">
+      <button class="hamburger" id="hamburger" style="display:none" aria-label="Apri menu">
+        <span class="material-symbols-outlined">menu</span>
+      </button>
       <div class="nav-logo"><span class="nav-logo-full">⚽ FANTASY<span>ARENA</span></span><span class="nav-logo-short">⚽ <span>FA</span></span></div>
-      <div class="nav-links" id="navLinks">
-        <button class="nav-btn active" data-page="home"><span class="material-symbols-outlined">home</span> <span data-i18n="nav.home">Home</span></button>
-        <button class="nav-btn" data-page="classifica"><span class="material-symbols-outlined">leaderboard</span> <span data-i18n="nav.classifica">Classifica</span></button>
-        <button class="nav-btn" data-page="giornata"><span class="material-symbols-outlined">calendar_month</span> <span data-i18n="nav.giornata">Giornata</span></button>
-        <button class="nav-btn" data-page="squadra"><span class="material-symbols-outlined">shield</span> <span data-i18n="nav.squadra">La mia Squadra</span></button>
-        <button class="nav-btn" data-page="giocatori"><span class="material-symbols-outlined">groups</span> <span data-i18n="nav.giocatori">Giocatori</span></button>
-        <button class="nav-btn" data-page="chat"><span class="material-symbols-outlined">forum</span> <span data-i18n="nav.chat">Chat</span></button>
-        <button class="nav-btn" data-page="admin"><span class="material-symbols-outlined">settings</span> <span data-i18n="nav.admin">Admin</span> <span id="adminLockIcon">🔒</span></button>
-      </div>
       <div class="nav-right">
         <button class="nav-lang-btn" id="langSwitcher" onclick="toggleLang()" title="Switch language">🇬🇧 EN</button>
         <button class="nav-push-btn" id="btnPushToggle" title="Notifiche">🔔</button>
@@ -229,18 +223,28 @@
           <span id="navProfileIcon" class="material-symbols-outlined">account_circle</span>
         </button>
       </div>
-      <button class="hamburger" id="hamburger" style="display:none">☰</button>
     </nav>
 
-    <!-- Mobile menu -->
-    <div id="mobileMenu" class="nav-mobile-menu">
-      <button class="nav-btn" data-page="home"><span class="material-symbols-outlined">home</span> <span data-i18n="nav.home">Home</span></button>
-      <button class="nav-btn" data-page="classifica"><span class="material-symbols-outlined">leaderboard</span> <span data-i18n="nav.classifica">Classifica</span></button>
-      <button class="nav-btn" data-page="giornata"><span class="material-symbols-outlined">calendar_month</span> <span data-i18n="nav.giornata">Giornata</span></button>
-      <button class="nav-btn" data-page="squadra"><span class="material-symbols-outlined">shield</span> <span data-i18n="nav.squadra">La mia Squadra</span></button>
-      <button class="nav-btn" data-page="giocatori"><span class="material-symbols-outlined">groups</span> <span data-i18n="nav.giocatori">Giocatori</span></button>
-      <button class="nav-btn" data-page="chat"><span class="material-symbols-outlined">forum</span> <span data-i18n="nav.chat">Chat</span></button>
-      <button class="nav-btn" data-page="admin"><span class="material-symbols-outlined">settings</span> <span data-i18n="nav.admin">Admin</span> <span id="adminLockIconMobile">🔒</span></button>
+    <!-- Drawer overlay -->
+    <div id="drawerOverlay" class="drawer-overlay"></div>
+
+    <!-- Sidebar nav drawer -->
+    <div class="nav-links" id="navLinks">
+      <div class="drawer-header">
+        <div class="drawer-brand">⚽ FANTASY<span>ARENA</span></div>
+        <button class="drawer-close-btn" id="drawerClose" aria-label="Chiudi menu">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <nav class="drawer-nav">
+        <button class="nav-btn active" data-page="home"><span class="material-symbols-outlined">home</span> <span data-i18n="nav.home">Home</span></button>
+        <button class="nav-btn" data-page="classifica"><span class="material-symbols-outlined">leaderboard</span> <span data-i18n="nav.classifica">Classifica</span></button>
+        <button class="nav-btn" data-page="giornata"><span class="material-symbols-outlined">calendar_month</span> <span data-i18n="nav.giornata">Giornata</span></button>
+        <button class="nav-btn" data-page="squadra"><span class="material-symbols-outlined">shield</span> <span data-i18n="nav.squadra">La mia Squadra</span></button>
+        <button class="nav-btn" data-page="giocatori"><span class="material-symbols-outlined">groups</span> <span data-i18n="nav.giocatori">Giocatori</span></button>
+        <button class="nav-btn" data-page="chat"><span class="material-symbols-outlined">forum</span> <span data-i18n="nav.chat">Chat</span></button>
+        <button class="nav-btn" data-page="admin"><span class="material-symbols-outlined">settings</span> <span data-i18n="nav.admin">Admin</span> <span id="adminLockIcon">🔒</span></button>
+      </nav>
     </div>
 
     <!-- Sync status bar -->
@@ -312,6 +316,11 @@
             ai nostri bonus piace cambiare in base al ruolo del giocatore.. e scegli con cura il tuo
             <strong>Capitano</strong>! Potrà rivelarsi l'arma in più per battere i tuoi amici e vincere il torneo.
           </p>
+          <p class="home-intro-text">
+            Fantasy Arena è pensato per gruppi di amici: niente iscrizioni obbligatorie, niente costi nascosti.
+            Crei la lega in un minuto, condividi il link e sei pronto. Funziona su qualsiasi dispositivo,
+            anche senza connessione grazie alla <strong>Progressive Web App</strong>.
+          </p>
         </div>
 
         <div class="home-grid">
@@ -367,41 +376,6 @@
 
 
       </section>
-
-      <!-- SEO CONTENT BLOCK (visibile, indicizzabile da Google) -->
-      <div class="home-seo-section" aria-label="Informazioni sul gioco">
-        <h2>Fantasy Calcio Mondiale 2026 – Gioca Gratis con Fantasy Arena</h2>
-        <p>
-          <strong>Fantasy Arena</strong> è il gioco di <strong>fantasy calcio del Mondiale 2026</strong> completamente gratuito.
-          Costruisci la tua rosa scegliendo un giocatore per ogni nazionale partecipante alla
-          <strong>FIFA World Cup 2026</strong> in USA, Canada e Messico, imposta il capitano e sfida i tuoi amici
-          in una lega privata. I voti vengono aggiornati in tempo reale dopo ogni partita.
-        </p>
-        <div class="home-seo-cols">
-          <div>
-            <h3>Come funziona il gioco fantasy calcio</h3>
-            <p>
-              Ogni partecipante sceglie 8 giocatori — 1 portiere, 2 difensori, 3 centrocampisti e 2 attaccanti —
-              selezionando <em>una sola nazionale per slot</em>. Il punteggio si calcola sui voti ufficiali:
-              bonus per gol, assist e portiere imbattuto, malus per ammonizioni, espulsioni e autogol.
-              Il <strong>capitano</strong> raddoppia i bonus se supera il voto 7.
-            </p>
-          </div>
-          <div>
-            <h3>Perché scegliere Fantasy Arena per i Mondiali</h3>
-            <p>
-              A differenza di altri giochi di <strong>fantasy football mondiale</strong>, Fantasy Arena è
-              pensato per gruppi di amici: niente iscrizioni obbligatorie, niente costi nascosti.
-              Crei la lega in un minuto, condividi il link e sei pronto. Funziona su qualsiasi
-              dispositivo, anche senza connessione grazie alla <strong>Progressive Web App</strong>.
-            </p>
-          </div>
-        </div>
-        <p class="home-seo-disclaimer">
-          Fantasy Arena è un gioco amatoriale e gratuito, non affiliato alla FIFA né ad alcun ente ufficiale.
-          I dati di gioco sono forniti da SofaScore a titolo informativo.
-        </p>
-      </div>
 
       <!-- CLASSIFICA -->
       <section id="page-classifica" class="page">

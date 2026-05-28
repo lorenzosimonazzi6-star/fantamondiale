@@ -246,15 +246,23 @@ function navigate(page){
   const gC=globalState.giornataCorrente||"1";
   ["giornataSelectGiornata","selectGiornata"].forEach(id=>{const e=document.getElementById(id);if(e&&e.value!==gC)e.value=gC;});
   renderPage(page);
-  const menu=document.getElementById("mobileMenu");if(menu)menu.classList.remove("open");
+  closeMainDrawer();
+}
+
+function closeMainDrawer() {
+  document.getElementById("navLinks")?.classList.remove("open");
+  document.getElementById("drawerOverlay")?.classList.remove("open");
 }
 
 document.querySelectorAll(".nav-btn").forEach(btn => {
   btn.addEventListener("click", () => navigate(btn.dataset.page));
 });
 document.getElementById("hamburger")?.addEventListener("click", () => {
-  document.getElementById("mobileMenu").classList.toggle("open");
+  document.getElementById("navLinks")?.classList.toggle("open");
+  document.getElementById("drawerOverlay")?.classList.toggle("open");
 });
+document.getElementById("drawerClose")?.addEventListener("click", closeMainDrawer);
+document.getElementById("drawerOverlay")?.addEventListener("click", closeMainDrawer);
 
 function renderPage(p){
 
@@ -3055,7 +3063,7 @@ function entraInLega(legaId, legaState, legaMeta) {
   const navLinks = document.querySelector(".nav-links");
   const hamburger = document.getElementById("hamburger");
   if (navLinks) navLinks.style.display = "";
-  if (hamburger) hamburger.style.display = "";
+  if (hamburger) hamburger.style.display = "flex";
   // Auto-sblocco admin per il creatore della lega
   if (isCreatoreCorrente()) {
     adminUnlocked = true;
@@ -3269,7 +3277,7 @@ function renderLobby() {
         superadminUnlocked = true;
         // Show nav
         const nl=document.querySelector(".nav-links"); if(nl) nl.style.display="";
-        const hb=document.getElementById("hamburger"); if(hb) hb.style.display="";
+        const hb=document.getElementById("hamburger"); if(hb) hb.style.display="flex";
         // Hide lobby explicitly
         const lobby=document.getElementById("page-lobby");
         if(lobby){lobby.classList.remove("active");lobby.style.display="none";}
@@ -3408,7 +3416,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("superModalPwd").value = "";
       // Show nav tabs for superadmin
       document.getElementById("navLinks").style.display = "";
-      document.getElementById("hamburger").style.display = "";
+      document.getElementById("hamburger").style.display = "flex";
       navigate("superadmin");
     } else {
       document.getElementById("superModalErr").textContent = "❌ Password errata";

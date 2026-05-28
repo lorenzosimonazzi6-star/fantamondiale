@@ -37,6 +37,15 @@
             root.child('leghe').child($legaId).child('meta').child('adminUid').val() === auth.uid"
         },
 
+        // playerSostituzioni: ogni utente autenticato scrive SOLO il proprio nodo {uid}
+        // Lettura aperta a tutti i membri (serve al calcolo punteggi e alla vista admin)
+        "playerSostituzioni": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+
         // Eventuali altri path sotto una lega (chat, pushSubscriptions, ecc.): solo adminUid
         "$other": {
           ".read": true,

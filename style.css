@@ -758,8 +758,6 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 
 .home-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 36px; align-items: start; }
 @media(max-width: 1100px) { .home-grid { grid-template-columns: 1fr; } }
-.home-stories-col { padding-top: 4px; }
-.home-stories-col .section-title { margin-bottom: 14px; }
 .section-title { font-family: 'Outfit', sans-serif; font-size: 24px; color: var(--accent); margin-bottom: 8px; display: flex; align-items: center; }
 .section-desc { font-size: 14px; color: var(--text2); margin-bottom: 24px; line-height: 1.6; }
 
@@ -1354,18 +1352,6 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 @media(max-width:600px) {
   .rules-grid-fullwidth { grid-template-columns: 1fr; }
 }
-.home-stories-fullwidth {
-  margin-top: 40px;
-}
-.home-stories-fullwidth #fmSlideshow {
-  height: 340px;
-  margin-top: 20px;
-  margin-bottom: 0;
-}
-@media(max-width:600px) {
-  .home-stories-fullwidth #fmSlideshow { height: 220px; }
-}
-
 /* ── Home intro section (testo a tutta pagina) ── */
 .home-intro-section {
   margin-bottom: 32px;
@@ -1571,4 +1557,107 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
   .sost-self-header { flex-direction: column; align-items: flex-start; gap: 8px; }
   .sost-form-row { flex-direction: column; align-items: flex-start; }
   .sost-select { width: 100%; }
+}
+
+/* ── BANNER VINCITORE ─────────────────────────────────────── */
+@keyframes trophyPulse {
+  0%,100% { transform: scale(1) rotate(-3deg); filter: drop-shadow(0 0 16px #ffd700); }
+  50%      { transform: scale(1.12) rotate(3deg); filter: drop-shadow(0 0 32px #ffd700); }
+}
+@keyframes starsShine {
+  0%,100% { opacity:.6; letter-spacing:6px; }
+  50%      { opacity:1;  letter-spacing:14px; }
+}
+@keyframes bannerGlow {
+  0%,100% { box-shadow: 0 0 40px rgba(255,215,0,.15), 0 8px 40px rgba(0,0,0,.5); }
+  50%      { box-shadow: 0 0 80px rgba(255,215,0,.35), 0 8px 40px rgba(0,0,0,.5); }
+}
+
+.winner-banner {
+  text-align: center;
+  background: linear-gradient(160deg, rgba(20,15,5,.97) 0%, rgba(10,8,2,.97) 100%);
+  border: 1px solid rgba(255,215,0,.4);
+  border-radius: var(--radius);
+  padding: 48px 32px 40px;
+  margin-top: 40px;
+  animation: bannerGlow 3s ease-in-out infinite;
+  position: relative;
+  overflow: hidden;
+}
+.winner-banner::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255,215,0,.08) 0%, transparent 70%);
+  pointer-events: none;
+}
+.winner-stars {
+  color: #ffd700;
+  font-size: 18px;
+  letter-spacing: 8px;
+  margin-bottom: 16px;
+  animation: starsShine 2.5s ease-in-out infinite;
+}
+.winner-trophy {
+  font-size: 80px;
+  line-height: 1;
+  margin-bottom: 16px;
+  display: inline-block;
+  animation: trophyPulse 2s ease-in-out infinite;
+}
+.winner-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 36px;
+  font-weight: 700;
+  color: #ffd700;
+  margin: 0 0 8px;
+  text-shadow: 0 0 20px rgba(255,215,0,.5);
+  letter-spacing: .5px;
+}
+.winner-subtitle {
+  font-size: 15px;
+  color: rgba(255,255,255,.65);
+  margin: 0 0 16px;
+}
+.winner-subtitle strong { color: rgba(255,255,255,.9); }
+.winner-score {
+  display: inline-block;
+  background: rgba(255,215,0,.12);
+  border: 1px solid rgba(255,215,0,.35);
+  color: #ffd700;
+  font-size: 22px;
+  font-weight: 700;
+  padding: 6px 24px;
+  border-radius: 99px;
+  margin-bottom: 28px;
+}
+.winner-podio {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.winner-podio-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: var(--radius-sm);
+  padding: 12px 20px;
+  min-width: 110px;
+  transition: var(--trans);
+}
+.winner-podio-item.winner-first {
+  background: rgba(255,215,0,.1);
+  border-color: rgba(255,215,0,.4);
+}
+.winner-medal { font-size: 22px; }
+.winner-podio-name { font-size: 13px; font-weight: 700; color: var(--text); }
+.winner-podio-pts  { font-size: 12px; color: var(--text2); }
+
+@media(max-width:600px) {
+  .winner-banner { padding: 36px 20px 32px; }
+  .winner-trophy { font-size: 60px; }
+  .winner-title  { font-size: 26px; }
 }

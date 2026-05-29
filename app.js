@@ -265,7 +265,7 @@ document.getElementById("drawerClose")?.addEventListener("click", closeMainDrawe
 document.getElementById("drawerOverlay")?.addEventListener("click", closeMainDrawer);
 
 function renderPage(p){
-
+  if(p==="home")     renderWinnerBanner();
   if(p==="classifica")renderClassifica();
   if(p==="squadra")renderSquadraPage();
   if(p==="giocatori")renderGiocatoriPage();
@@ -274,6 +274,55 @@ function renderPage(p){
   if(p==="admin")renderAdminPage();
   if(p==="superadmin")renderSuperadminPage();
   if(p==="chat")renderChat();
+}
+
+// ── BANNER VINCITORE (appare dopo la finale) ──────────────────
+function renderWinnerBanner() {
+  const wrap = document.getElementById("home-winner-banner");
+  if (!wrap) return;
+
+  // Nascondi se: nessuna lega attiva, torneo non ancora concluso, o nessuna rosa
+  if (!currentLegaId || !isFinalePassata() || !state.partecipanti?.length) {
+    wrap.innerHTML = ""; return;
+  }
+
+  // Calcola classifica finale
+  const ranking = state.partecipanti
+    .map(p => ({ ...p, punti: calcolaPuntiRosa(p.id) }))
+    .sort((a, b) => b.punti - a.punti);
+
+  if (!ranking.length || ranking[0].punti === 0) { wrap.innerHTML = ""; return; }
+
+  const max = ranking[0].punti;
+  const vincitori = ranking.filter(p => p.punti === max);
+  const legaNome  = currentLegaMeta?.nome || "la tua lega";
+
+  // Top-3 podio (escluso chi è già nei vincitori se parità)
+  const podio = ranking.slice(0, Math.min(3, ranking.length));
+
+  const podioHtml = podio.map((p, i) => {
+    const medals = ["🥇","🥈","🥉"];
+    const isWinner = p.punti === max;
+    return `<div class="winner-podio-item${isWinner ? " winner-first" : ""}">
+      <span class="winner-medal">${medals[i]}</span>
+      <span class="winner-podio-name">${p.nome}</span>
+      <span class="winner-podio-pts">${p.punti.toFixed(1)} pt</span>
+    </div>`;
+  }).join("");
+
+  const titolo = vincitori.length > 1
+    ? vincitori.map(v => v.nome).join(" & ")
+    : vincitori[0].nome;
+
+  wrap.innerHTML = `
+    <div class="winner-banner">
+      <div class="winner-stars">★ ★ ★ ★ ★</div>
+      <div class="winner-trophy">🏆</div>
+      <h2 class="winner-title">${titolo}</h2>
+      <p class="winner-subtitle">Vincitore di <strong>${legaNome}</strong> · FIFA World Cup 2026</p>
+      <div class="winner-score">${max.toFixed(1)} punti</div>
+      <div class="winner-podio">${podioHtml}</div>
+    </div>`;
 }
 
 
@@ -3727,9 +3776,13 @@ function _renderGiocTabellone() {
 const ROSA_REQUISITI = { P:6, D:15, C:15, A:12 };
 const ROSA_TOTALE    = 48; // 6+15+15+12
 const DEADLINE_ISO   = "2026-06-11T19:00:00Z"; // 11 giugno ore 21 CEST = 19 UTC
+const FINALE_ISO     = "2026-07-20T05:00:00Z"; // 20 luglio ore 07 CEST — dopo la finale del 19/07
 
 function isDeadlinePassata() {
   return Date.now() >= new Date(DEADLINE_ISO).getTime();
+}
+function isFinalePassata() {
+  return Date.now() >= new Date(FINALE_ISO).getTime();
 }
 
 // Stato locale del costruttore (non salvato finché non si preme Salva)

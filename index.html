@@ -697,6 +697,13 @@
         navigator.serviceWorker.register("/sw.js")
           .catch(err => console.warn("SW registration failed:", err));
       });
+      // Quando il SW si aggiorna, ricarica automaticamente la pagina
+      navigator.serviceWorker.addEventListener("message", event => {
+        if (event.data?.type === "SW_UPDATED") {
+          // Piccolo delay per evitare reload durante operazioni in corso
+          setTimeout(() => window.location.reload(), 800);
+        }
+      });
     }
   </script>
 </body>

@@ -6,7 +6,7 @@
 // invalidare la cache vecchia.
 // ============================================================
 
-const CACHE_VERSION = "fa-v3";
+const CACHE_VERSION = "fa-v4";
 const CACHE_STATIC = CACHE_VERSION + "-static";
 
 // Asset statici da pre-cachare al momento dell'install
@@ -33,18 +33,18 @@ self.addEventListener("install", event => {
   self.skipWaiting();
 });
 
-// ── Activate: elimina cache vecchie ───────────────────────
+// ── Activate: elimina cache vecchie, poi avvisa le tab di ricaricarsi ──
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(
-        keys
-          .filter(k => k.startsWith("fa-") && k !== CACHE_STATIC)
-          .map(k => caches.delete(k))
-      )
-    )
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(k => k.startsWith("fa-") && k !== CACHE_STATIC)
+            .map(k => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: "window" }))
+      .then(clients => clients.forEach(c => c.postMessage({ type: "SW_UPDATED" })))
   );
-  self.clients.claim();
 });
 
 // ── Fetch: strategia per tipo di risorsa ──────────────────

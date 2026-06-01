@@ -265,7 +265,7 @@ document.getElementById("drawerClose")?.addEventListener("click", closeMainDrawe
 document.getElementById("drawerOverlay")?.addEventListener("click", closeMainDrawer);
 
 function renderPage(p){
-  if(p==="home")     renderWinnerBanner();
+  if(p==="home")     { renderAnnounceBanner(); renderWinnerBanner(); }
   if(p==="classifica")renderClassifica();
   if(p==="squadra")renderSquadraPage();
   if(p==="giocatori")renderGiocatoriPage();
@@ -274,6 +274,14 @@ function renderPage(p){
   if(p==="admin")renderAdminPage();
   if(p==="superadmin")renderSuperadminPage();
   if(p==="chat")renderChat();
+}
+
+// ── BANNER ANNUNCIO (sparisce dopo la deadline) ───────────────
+function renderAnnounceBanner() {
+  const el = document.getElementById("home-announce-banner");
+  if (!el) return;
+  // Dopo la deadline non ha più senso: nascondi definitivamente
+  if (isDeadlinePassata()) { el.style.display = "none"; }
 }
 
 // ── BANNER VINCITORE (appare dopo la finale) ──────────────────

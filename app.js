@@ -2709,6 +2709,7 @@ function renderSuperadminPage() {
         </div>
         <button class="btn-primary" id="btnSuperCaricaGiocatori" disabled>⬆️ Carica nel Database</button>
         <button class="btn-sec" id="btnSuperSvuotaGiocatori" style="margin-left:8px;color:var(--red);border-color:var(--red)">🗑 Svuota Database</button>
+        <button class="btn-sec" id="btnSuperFixNazioni" style="margin-left:8px">🔧 Fix nomi nazioni</button>
         <p class="parse-result" id="superGiocatoriResult" style="margin-top:10px"></p>
         <div id="superGiocatoriPreview" style="margin-top:12px"></div>
       </div>
@@ -2905,6 +2906,23 @@ function renderSuperadminPage() {
     document.getElementById("btnSuperCaricaGiocatori").disabled = true;
     _giocatoriParsed = null;
     toast("Database giocatori svuotato.");
+  });
+
+  document.getElementById("btnSuperFixNazioni")?.addEventListener("click", async () => {
+    const resEl = document.getElementById("superGiocatoriResult");
+    const gs = globalState.giocatoriSquadra || {};
+    const aliasKeys = Object.keys(NAZIONE_ALIASES).filter(a => gs[a]);
+    if (!aliasKeys.length) {
+      resEl.style.color = "var(--text2)";
+      resEl.textContent = "✅ Nessun alias da correggere nel database.";
+      return;
+    }
+    normalizeGiocatoriSquadra(gs);
+    globalState.giocatoriSquadra = gs;
+    saveGlobalState();
+    resEl.style.color = "var(--green)";
+    resEl.textContent = "✅ Corretti: " + aliasKeys.join(", ") + " → nomi canonici.";
+    toast("Fix nomi nazioni completato!");
   });
 
   // Mostra stato attuale del database

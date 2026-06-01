@@ -31,6 +31,31 @@ const GIRONI = {
 
 const RUOLI   = { P:"Portieri", D:"Difensori", C:"Centrocampisti", A:"Attaccanti" };
 
+// Alias nomi nazioni: normalizza varianti CSV → nome canonico
+const NAZIONE_ALIASES = {
+  "Congo":                        "RD Congo",
+  "DR Congo":                     "RD Congo",
+  "Democratic Republic of Congo": "RD Congo",
+  "Congo DR":                     "RD Congo",
+  "DRC":                          "RD Congo",
+};
+function normalizeNazione(n) { return NAZIONE_ALIASES[n] || n; }
+
+// Normalizza chiavi giocatoriSquadra in-memory (fix alias senza riscrivere Firebase)
+function normalizeGiocatoriSquadra(obj) {
+  if (!obj) return obj;
+  for (const [alias, canonical] of Object.entries(NAZIONE_ALIASES)) {
+    if (obj[alias]) {
+      if (!obj[canonical]) obj[canonical] = [];
+      for (const g of obj[alias]) {
+        if (!obj[canonical].some(x => x.nome === g.nome)) obj[canonical].push(g);
+      }
+      delete obj[alias];
+    }
+  }
+  return obj;
+}
+
 const SUPERADMIN_PWD_HASH="b056fab42da260419217a7de0a31d107bd6fd385d5b3a03f9f168e7ec90d0d05";
 let superadminUnlocked=false;
 let currentLegaId=null;
@@ -79,6 +104,7 @@ function sanitizeLegaState(s){
   if(!Array.isArray(s.partecipanti))s.partecipanti=[];
   if(!s.rose||typeof s.rose!="object")s.rose={};
   if(!s.giocatoriSquadra||typeof s.giocatoriSquadra!="object")s.giocatoriSquadra={};
+  normalizeGiocatoriSquadra(s.giocatoriSquadra); // fix alias nomi (es. Congo → RD Congo)
   if(!s.sostituzioni||typeof s.sostituzioni!="object")s.sostituzioni={};
   if(!s.pwdHash)s.pwdHash=null;
   if(!s._updatedAt)s._updatedAt=0;
@@ -89,6 +115,7 @@ function sanitizeGlobalState(s){
   if(!s.voti||typeof s.voti!="object")s.voti={};
   if(!s.giornataCorrente)s.giornataCorrente="1";
   if(!s.giocatoriSquadra||typeof s.giocatoriSquadra!="object")s.giocatoriSquadra={};
+  normalizeGiocatoriSquadra(s.giocatoriSquadra); // fix alias nomi (es. Congo → RD Congo)
   if(!Array.isArray(s.nazionaliEliminate))s.nazionaliEliminate=[];
   if(!s._updatedAt)s._updatedAt=0;
   return s;
@@ -1358,7 +1385,7 @@ function parseSuperGiocatoriCSV(csv) {
     const parts = lines[i].split(sep).map(s => s.trim());
     if (parts.length <= Math.max(iNome, iSquadra, iRuolo)) { skippati++; continue; }
     const nome    = parts[iNome];
-    const squadra = parts[iSquadra];
+    const squadra = normalizeNazione(parts[iSquadra]);
     const ruolo   = parts[iRuolo].toUpperCase().charAt(0); // prende solo la prima lettera: "POR"→"P"
     if (!nome || !squadra || !RUOLI_VALIDI[ruolo]) { skippati++; continue; }
     if (!db[squadra]) db[squadra] = [];

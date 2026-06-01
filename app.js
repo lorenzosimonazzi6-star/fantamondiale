@@ -38,6 +38,8 @@ const NAZIONE_ALIASES = {
   "Democratic Republic of Congo": "RD Congo",
   "Congo DR":                     "RD Congo",
   "DRC":                          "RD Congo",
+  "Curaçao":                      "Curacao",
+  "Curação":                      "Curacao",
 };
 function normalizeNazione(n) { return NAZIONE_ALIASES[n] || n; }
 

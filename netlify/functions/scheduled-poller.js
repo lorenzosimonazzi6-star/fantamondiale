@@ -34,7 +34,7 @@ const MATCHES = {
     { eventId: "15186773", home: "Iraq",             away: "Norvegia",        kickoff: "2026-06-16T22:00:00Z" },
     { eventId: "15186854", home: "Argentina",        away: "Algeria",         kickoff: "2026-06-17T01:00:00Z" },
     { eventId: "15186751", home: "Austria",          away: "Giordania",       kickoff: "2026-06-17T04:00:00Z" },
-    { eventId: "15186709", home: "Portogallo",       away: "Congo",           kickoff: "2026-06-17T17:00:00Z" },
+    { eventId: "15186709", home: "Portogallo",       away: "RD Congo",           kickoff: "2026-06-17T17:00:00Z" },
     { eventId: "15186504", home: "Inghilterra",      away: "Croazia",         kickoff: "2026-06-17T20:00:00Z" },
     { eventId: "15186687", home: "Ghana",            away: "Panama",          kickoff: "2026-06-17T23:00:00Z" },
     { eventId: "15186722", home: "Uzbekistan",       away: "Colombia",        kickoff: "2026-06-18T02:00:00Z" },
@@ -65,7 +65,7 @@ const MATCHES = {
     { eventId: "15186858", home: "Portogallo",       away: "Uzbekistan",      kickoff: "2026-06-23T17:00:00Z" },
     { eventId: "15186672", home: "Inghilterra",      away: "Ghana",           kickoff: "2026-06-23T20:00:00Z" },
     { eventId: "15186520", home: "Panama",           away: "Croazia",         kickoff: "2026-06-23T23:00:00Z" },
-    { eventId: "15186713", home: "Colombia",         away: "Congo",           kickoff: "2026-06-24T02:00:00Z" },
+    { eventId: "15186713", home: "Colombia",         away: "RD Congo",           kickoff: "2026-06-24T02:00:00Z" },
   ],
 
   // ── GIRONE 3 ─────────────────────────────────────────────
@@ -91,7 +91,7 @@ const MATCHES = {
     { eventId: "15186624", home: "Croazia",          away: "Ghana",           kickoff: "2026-06-27T21:00:00Z" },
     { eventId: "15186676", home: "Panama",           away: "Inghilterra",     kickoff: "2026-06-27T21:00:00Z" },
     { eventId: "15186696", home: "Colombia",         away: "Portogallo",      kickoff: "2026-06-27T23:30:00Z" },
-    { eventId: "15186717", home: "Congo",            away: "Uzbekistan",      kickoff: "2026-06-27T23:30:00Z" },
+    { eventId: "15186717", home: "RD Congo",            away: "Uzbekistan",      kickoff: "2026-06-27T23:30:00Z" },
     { eventId: "15186747", home: "Algeria",          away: "Austria",         kickoff: "2026-06-28T02:00:00Z" },
     { eventId: "15186734", home: "Giordania",        away: "Argentina",       kickoff: "2026-06-28T02:00:00Z" },
   ],

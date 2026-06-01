@@ -5,7 +5,7 @@
 const NAZIONALI = [
   "Algeria","Arabia Saudita","Argentina","Australia","Austria",
   "Belgio","Bosnia","Brasile","Canada","Capo Verde","Colombia",
-  "Congo","Corea del Sud","Costa d'Avorio","Croazia","Curacao",
+  "RD Congo","Corea del Sud","Costa d'Avorio","Croazia","Curacao",
   "Ecuador","Egitto","Francia","Germania","Ghana","Giappone","Giordania",
   "Haiti","Inghilterra","Iran","Iraq",
   "Marocco","Messico","Norvegia","Nuova Zelanda","Olanda","Panama","Paraguay",
@@ -25,7 +25,7 @@ const GIRONI = {
   "H": ["Spagna","Capo Verde","Arabia Saudita","Uruguay"],
   "I": ["Francia","Senegal","Iraq","Norvegia"],
   "J": ["Argentina","Algeria","Austria","Giordania"],
-  "K": ["Portogallo","Congo","Uzbekistan","Colombia"],
+  "K": ["Portogallo","RD Congo","Uzbekistan","Colombia"],
   "L": ["Inghilterra","Croazia","Ghana","Panama"],
 };
 

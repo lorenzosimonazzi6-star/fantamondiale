@@ -10,6 +10,7 @@ const TRANSLATIONS = {
     },
     nav: {
       home: "Home",
+      regolamento: "Regolamento",
       classifica: "Classifica",
       giornata: "Giornata",
       squadra: "La mia Squadra",
@@ -35,6 +36,8 @@ const TRANSLATIONS = {
     },
     rules: {
       section_title: "Il Regolamento",
+      read_full: "Leggi il regolamento completo",
+      back_home: "Torna alla Home",
       goals_title: "Gol e Bonus",
       goals_text: "I Bonus variano in base al ruolo! : <strong>Gol di portieri e difensori +5</strong>, <strong>Gol di centrocampisti +4</strong>, <strong>gol di attaccanti +3</strong>.<br>Anche gli assist cambiano! <strong>+2</strong> per difensori e portieri, <strong>+1,5</strong> per i centrocampisti e <strong>+1</strong> per gli attaccanti.",
       malus_title: "Malus Decisivi",
@@ -188,6 +191,7 @@ const TRANSLATIONS = {
     },
     nav: {
       home: "Home",
+      regolamento: "Rules",
       classifica: "Standings",
       giornata: "Matchday",
       squadra: "My Team",
@@ -213,6 +217,8 @@ const TRANSLATIONS = {
     },
     rules: {
       section_title: "Rules",
+      read_full: "Read the full rulebook",
+      back_home: "Back to Home",
       goals_title: "Goals & Bonuses",
       goals_text: "Bonuses vary by position! <strong>Goalkeeper and defender goals +5</strong>, <strong>Midfielder goals +4</strong>, <strong>Forward goals +3</strong>.<br>Assists also vary: <strong>+2</strong> for defenders and goalkeepers, <strong>+1.5</strong> for midfielders and <strong>+1</strong> for forwards.",
       malus_title: "Key Penalties",

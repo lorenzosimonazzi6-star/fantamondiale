@@ -238,6 +238,7 @@
       </div>
       <nav class="drawer-nav">
         <button class="nav-btn active" data-page="home"><span class="material-symbols-outlined">home</span> <span data-i18n="nav.home">Home</span></button>
+        <button class="nav-btn" data-page="regolamento"><span class="material-symbols-outlined">menu_book</span> <span data-i18n="nav.regolamento">Regolamento</span></button>
         <button class="nav-btn" data-page="classifica"><span class="material-symbols-outlined">leaderboard</span> <span data-i18n="nav.classifica">Classifica</span></button>
         <button class="nav-btn" data-page="giornata"><span class="material-symbols-outlined">calendar_month</span> <span data-i18n="nav.giornata">Giornata</span></button>
         <button class="nav-btn" data-page="squadra"><span class="material-symbols-outlined">shield</span> <span data-i18n="nav.squadra">La mia Squadra</span></button>
@@ -372,10 +373,153 @@
                 <p data-i18n="rules.votes_text">I voti e le statistiche sono forniti da <strong>SofaScore.com</strong>. Il voto "normale" per una prestazione sufficiente è <strong>6,5</strong>. In caso di discrepanze tra quanto visualizzato e i dati SofaScore, questi ultimi fanno fede.</p>
               </div>
           </div>
+          <div class="home-rules-cta">
+            <button class="btn-primary" onclick="navigate('regolamento')">
+              <span class="material-symbols-outlined" style="vertical-align:-5px;margin-right:6px">menu_book</span>
+              <span data-i18n="rules.read_full">Leggi il regolamento completo</span>
+            </button>
+          </div>
         </div>
         <div id="home-winner-banner"></div>
 
 
+      </section>
+
+      <!-- REGOLAMENTO -->
+      <section id="page-regolamento" class="page">
+        <div class="page-header">
+          <h1><span class="material-symbols-outlined header-icon">menu_book</span> Regolamento</h1>
+          <p class="subtitle">Fanta Mondiale 2026 · USA · Canada · Messico · regole complete</p>
+        </div>
+
+        <div class="rulebook">
+
+          <article class="rulebook-section">
+            <h2><span class="rb-num">1</span> Composizione della rosa</h2>
+            <p>Ogni partecipante seleziona una rosa di <strong>48 giocatori</strong> così suddivisi:</p>
+            <ul class="rb-list">
+              <li><strong>6 Portieri</strong></li>
+              <li><strong>15 Difensori</strong></li>
+              <li><strong>15 Centrocampisti</strong></li>
+              <li><strong>12 Attaccanti</strong></li>
+            </ul>
+            <div class="rb-callout">
+              <span class="material-symbols-outlined">flag</span>
+              <div>
+                <strong>Vincoli obbligatori</strong>
+                <p>È obbligatorio selezionare <strong>1 giocatore per ogni nazionale</strong> partecipante al Mondiale (48 nazionali, 48 giocatori).<br>
+                La rosa va compilata <strong>entro l'inizio della prima partita</strong> del Mondiale (11 giugno, ore 21:00 CEST). Dopo il fischio d'inizio non sarà più modificabile.</p>
+              </div>
+            </div>
+          </article>
+
+          <article class="rulebook-section">
+            <h2><span class="rb-num">2</span> Formazione e voti</h2>
+            <p>Non è necessario inviare una formazione: <strong>tutti i giocatori della rosa vanno automaticamente a voto</strong> in ogni giornata.</p>
+            <p>In caso di <strong>SV (senza voto)</strong> — giocatore che non scende in campo — viene assegnato <strong>punteggio zero</strong>.</p>
+            <div class="rb-callout">
+              <span class="material-symbols-outlined">verified</span>
+              <div>
+                <strong>Fonte ufficiale dei voti</strong>
+                <p>La redazione di riferimento per voti, bonus e malus è <strong>SofaScore</strong>. In caso di discrepanze, fa fede SofaScore.</p>
+              </div>
+            </div>
+          </article>
+
+          <article class="rulebook-section">
+            <h2><span class="rb-num">3</span> Sostituzioni</h2>
+            <p>Hai a disposizione <strong>massimo 4 sostituzioni totali</strong> in tutto il torneo, da distribuire nelle 3 giornate dei gironi, con questi vincoli:</p>
+            <ul class="rb-list">
+              <li><strong>Massimo 1 sostituzione per ruolo</strong> per ogni giornata</li>
+              <li>Il giocatore entrante deve essere della <strong>stessa nazionale</strong> di quello uscente</li>
+              <li>Il <strong>Capitano non può essere sostituito</strong></li>
+            </ul>
+            <div class="rb-example">
+              <span class="rb-example-label">Esempi</span>
+              <div class="rb-example-rows">
+                <div>Tolgo <strong>Mbappé</strong> <span class="rb-arrow">→</span> Prendo <strong>Dembélé</strong> <span class="rb-naz">(Francia)</span></div>
+                <div>Tolgo <strong>Gabriel</strong> <span class="rb-arrow">→</span> Prendo <strong>Bremer</strong> <span class="rb-naz">(Brasile)</span></div>
+              </div>
+            </div>
+            <h3>Finestre temporali</h3>
+            <ul class="rb-list">
+              <li><strong>Prima finestra</strong> — entro il termine dell'ultima partita della <strong>Giornata 1</strong>. Le sostituzioni diventano effettive <strong>dalla Giornata 2</strong>.</li>
+              <li><strong>Seconda finestra</strong> — entro il termine della <strong>Giornata 2</strong>. Effettive <strong>dalla Giornata 3</strong>.</li>
+              <li><strong>Terza finestra</strong> — entro il termine della <strong>Giornata 3</strong>. Effettive <strong>dalla fase a eliminazione diretta</strong>.</li>
+            </ul>
+            <p>Le sostituzioni non utilizzate in una finestra restano disponibili in quelle successive, sempre nel limite di <strong>4 totali</strong> (massimo 1 per ruolo per giornata). <strong>Dalla fase a eliminazione diretta in poi non è più possibile effettuare cambi.</strong></p>
+          </article>
+
+          <article class="rulebook-section">
+            <h2><span class="rb-num">4</span> Bonus e Malus</h2>
+
+            <div class="rb-callout rb-callout-accent">
+              <span class="material-symbols-outlined">star</span>
+              <div>
+                <strong>Capitano</strong>
+                <p>Ogni rosa deve avere un Capitano. Il Capitano ottiene <strong>+2 punti</strong> al suo fantavoto ogni volta che riceve un <strong>voto base ≥ 7</strong>.<br>
+                Il Capitano <strong>non può essere un attaccante</strong> e <strong>non può essere cambiato né sostituito</strong> dopo la conferma della rosa.</p>
+              </div>
+            </div>
+
+            <div class="rb-grid">
+              <div class="rb-box">
+                <h3>⚽ Bonus gol</h3>
+                <table class="rb-table">
+                  <tr><td>Gol Portiere</td><td class="rb-pos">+5</td></tr>
+                  <tr><td>Gol Difensore</td><td class="rb-pos">+5</td></tr>
+                  <tr><td>Gol Centrocampista</td><td class="rb-pos">+4</td></tr>
+                  <tr><td>Gol Attaccante</td><td class="rb-pos">+3</td></tr>
+                </table>
+              </div>
+
+              <div class="rb-box">
+                <h3>🎯 Bonus assist</h3>
+                <table class="rb-table">
+                  <tr><td>Assist Portiere</td><td class="rb-pos">+2</td></tr>
+                  <tr><td>Assist Difensore</td><td class="rb-pos">+2</td></tr>
+                  <tr><td>Assist Centrocampista</td><td class="rb-pos">+1,5</td></tr>
+                  <tr><td>Assist Attaccante</td><td class="rb-pos">+1</td></tr>
+                </table>
+              </div>
+
+              <div class="rb-box">
+                <h3>🧤 Bonus portiere</h3>
+                <table class="rb-table">
+                  <tr><td>Porta inviolata</td><td class="rb-pos">+2</td></tr>
+                  <tr><td>Rigore parato</td><td class="rb-pos">+3</td></tr>
+                  <tr><td>Gol subito</td><td class="rb-neg">−1</td></tr>
+                </table>
+              </div>
+
+              <div class="rb-box">
+                <h3>🟥 Malus</h3>
+                <table class="rb-table">
+                  <tr><td>Ammonizione</td><td class="rb-neg">−0,5</td></tr>
+                  <tr><td>Espulsione</td><td class="rb-neg">−1</td></tr>
+                  <tr><td>Autogol</td><td class="rb-neg">−2</td></tr>
+                  <tr><td>Rigore sbagliato</td><td class="rb-neg">−3</td></tr>
+                </table>
+              </div>
+            </div>
+            <p class="rb-note">I bonus e i malus si sommano al voto base. Esempio: un giocatore con voto <strong>6,5</strong> e un'ammonizione totalizza <strong>6,0</strong>.</p>
+          </article>
+
+          <article class="rulebook-section">
+            <h2><span class="rb-num">5</span> Risultati e classifica</h2>
+            <ul class="rb-list">
+              <li>Il gioco termina alla <strong>fine del Mondiale</strong>.</li>
+              <li>I giocatori delle <strong>nazionali eliminate</strong> escono dalla competizione: dalla loro eliminazione non ricevono più voti.</li>
+              <li>La classifica è determinata dalla <strong>somma totale dei punteggi di ogni giornata</strong>.</li>
+              <li>Vince chi totalizza il <strong>punteggio complessivo più alto</strong> al termine del torneo.</li>
+            </ul>
+          </article>
+
+          <div class="rulebook-back">
+            <button class="btn-sec" onclick="navigate('home')">← <span data-i18n="rules.back_home">Torna alla Home</span></button>
+          </div>
+
+        </div>
       </section>
 
       <!-- CLASSIFICA -->

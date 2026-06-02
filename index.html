@@ -700,19 +700,43 @@
   <script src="app.js"></script>
   <!-- Cookie Banner GDPR -->
   <script src="/cookie-banner.js"></script>
-  <!-- PWA: registrazione Service Worker -->
+  <!-- PWA: registrazione Service Worker + auto-update -->
   <script>
     if ("serviceWorker" in navigator) {
+      let _swReloading = false;
+      const _swReload = () => {
+        if (_swReloading) return;
+        _swReloading = true;
+        window.location.reload();
+      };
+
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js")
-          .catch(err => console.warn("SW registration failed:", err));
+        navigator.serviceWorker.register("/sw.js").then(reg => {
+          // Controlla aggiornamenti del SW a ogni caricamento
+          reg.update().catch(()=>{});
+          // Se c'è già un SW in attesa, attivalo subito
+          if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
+          // Quando una nuova versione è installata e pronta, attivala
+          reg.addEventListener("updatefound", () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener("statechange", () => {
+              if (nw.state === "installed" && navigator.serviceWorker.controller) {
+                nw.postMessage({ type: "SKIP_WAITING" });
+              }
+            });
+          });
+        }).catch(err => console.warn("SW registration failed:", err));
       });
-      // Quando il SW si aggiorna, ricarica automaticamente la pagina
+
+      // Pattern standard: quando il nuovo SW prende il controllo, ricarica.
+      // Solo se la pagina era già controllata (no reload alla primissima visita).
+      if (navigator.serviceWorker.controller) {
+        navigator.serviceWorker.addEventListener("controllerchange", _swReload);
+      }
+      // Fallback: messaggio esplicito dal SW
       navigator.serviceWorker.addEventListener("message", event => {
-        if (event.data?.type === "SW_UPDATED") {
-          // Piccolo delay per evitare reload durante operazioni in corso
-          setTimeout(() => window.location.reload(), 800);
-        }
+        if (event.data?.type === "SW_UPDATED") _swReload();
       });
     }
   </script>

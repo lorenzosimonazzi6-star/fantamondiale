@@ -6,7 +6,7 @@
 // invalidare la cache vecchia.
 // ============================================================
 
-const CACHE_VERSION = "fa-v6";
+const CACHE_VERSION = "fa-v7";
 const CACHE_STATIC = CACHE_VERSION + "-static";
 
 // Asset statici da pre-cachare al momento dell'install
@@ -31,6 +31,11 @@ self.addEventListener("install", event => {
   );
   // Attiva subito senza aspettare che le tab esistenti si chiudano
   self.skipWaiting();
+});
+
+// La pagina può chiedere di attivare subito una nuova versione in attesa
+self.addEventListener("message", event => {
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 // ── Activate: elimina cache vecchie, poi avvisa le tab di ricaricarsi ──

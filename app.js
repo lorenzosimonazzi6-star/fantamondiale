@@ -210,12 +210,21 @@ function listenGlobal(){
     renderPage(currentPage());showSyncBar("🔄 Dati aggiornati",2000);
   });
 }
-function listenFirebase(){listenGlobal();if(currentLegaId)listenLega(currentLegaId);}
+function listenFirebase(){
+  listenGlobal();
+  if(currentLegaId){
+    listenLega(currentLegaId);
+    subscribePlayerSostituzioni(currentLegaId);
+    subscribePlayerRose(currentLegaId);
+  }
+}
 
 // Pausa/riprendi listener al cambio visibilità tab
 function _fbDetachAll(){
   if(_fbUnsubGlobal){_fbUnsubGlobal();_fbUnsubGlobal=null;fbGlobalListening=false;}
   if(_fbUnsubLega){_fbUnsubLega();_fbUnsubLega=null;}
+  if(_playerSostUnsubscribe){_playerSostUnsubscribe();_playerSostUnsubscribe=null;}
+  if(_playerRoseUnsubscribe){_playerRoseUnsubscribe();_playerRoseUnsubscribe=null;}
 }
 function _fbReattach(){
   // Rileggi da localStorage (cache locale) + riaggiancia i listener live

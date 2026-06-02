@@ -2630,7 +2630,8 @@ async function resetPassword(email) {
   if (!window._fbAuth) return { error: "Firebase Auth non disponibile" };
   try {
     const { sendPasswordResetEmail } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
-    await sendPasswordResetEmail(window._fbAuth, email);
+    const actionCodeSettings = { url: "https://fantaarena.it/", handleCodeInApp: false };
+    await sendPasswordResetEmail(window._fbAuth, email, actionCodeSettings);
     return { ok: true };
   } catch(e) { return { error: translateAuthError(e.code) }; }
 }

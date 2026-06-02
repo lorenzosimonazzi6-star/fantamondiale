@@ -46,6 +46,16 @@
           }
         },
 
+        // playerRose: ogni utente autenticato gestisce SOLO la propria iscrizione e rosa.
+        // È così che un partecipante si auto-registra alla lega (nome, rosa, capitano)
+        // senza dover passare dall'admin. Lettura aperta (serve a classifica e calcolo).
+        "playerRose": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+
         // Eventuali altri path sotto una lega (chat, pushSubscriptions, ecc.): solo adminUid
         "$other": {
           ".read": true,

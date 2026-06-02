@@ -191,7 +191,9 @@ function listenLega(legaId){
   _fbUnsubLega = window._onVal(window._ref(window._db,"leghe/"+legaId+"/state"),(snap)=>{
     const d=snap.val();if(!d)return;
     if((d._updatedAt||0)<=(state._updatedAt||0))return;
-    state=sanitizeLegaState(d);saveLocalOnly();renderPage(currentPage());
+    state=sanitizeLegaState(d);
+    mergePlayerRoseIntoState(); // riapplica iscrizioni/rose self-service
+    saveLocalOnly();renderPage(currentPage());
     showSyncBar("🔄 Lega aggiornata",2000);
   });
 }
@@ -1769,6 +1771,89 @@ let _finestreAperte = {}; // { "pid_fid": true }
 let _playerSostState = {};
 let _playerSostUnsubscribe = null;
 
+// ── ISCRIZIONE E ROSA SELF-SERVICE (playerRose) ───────────────
+// Ogni utente scrive il proprio nodo leghe/{id}/playerRose/{uid}.
+// È così che i partecipanti si auto-registrano senza intervento admin.
+let _playerRoseState = {};
+let _playerRoseUnsubscribe = null;
+
+function subscribePlayerRose(legaId) {
+  if (_playerRoseUnsubscribe) { _playerRoseUnsubscribe(); _playerRoseUnsubscribe = null; }
+  if (!window._onVal || !window._db) return;
+  const path = window._ref(window._db, `leghe/${legaId}/playerRose`);
+  _playerRoseUnsubscribe = window._onVal(path, snap => {
+    _playerRoseState = snap.val() || {};
+    mergePlayerRoseIntoState();
+    renderPage(currentPage());
+  });
+}
+
+// Fonde i partecipanti/rose auto-registrati nello state in-memory.
+// I membri auto-iscritti gestiscono la propria rosa (fonte di verità = playerRose);
+// i partecipanti aggiunti manualmente dall'admin (senza uid) restano intatti.
+function mergePlayerRoseIntoState() {
+  if (!_playerRoseState || typeof _playerRoseState !== "object") return;
+  if (!Array.isArray(state.partecipanti)) state.partecipanti = [];
+  if (!state.rose || typeof state.rose !== "object") state.rose = {};
+  for (const [uid, data] of Object.entries(_playerRoseState)) {
+    if (!data) continue;
+    let part = state.partecipanti.find(p => p.uid === uid);
+    if (!part) {
+      part = { id: uid, nome: data.nome || "Giocatore", uid, capitanoGiocatore: null };
+      state.partecipanti.push(part);
+    } else if (data.nome && !part._adminNome) {
+      part.nome = data.nome;
+    }
+    if (data.rosa && typeof data.rosa === "object") {
+      state.rose[part.id] = data.rosa;
+    }
+    if (data.capitano !== undefined) {
+      part.capitanoGiocatore = data.capitano || null;
+    }
+  }
+}
+
+// Scrive la propria iscrizione/rosa su Firebase (nodo self-service)
+async function _saveMyPlayerRose(patch) {
+  if (!currentUser || !currentLegaId || !window._db || !window._set || !window._ref) return false;
+  const uid = currentUser.uid;
+  const nomeDefault = currentUser.displayName || currentUser.email?.split('@')[0] || "Giocatore";
+  const existing = _playerRoseState[uid] || {};
+  const payload = {
+    nome:     existing.nome || nomeDefault,
+    joinedAt: existing.joinedAt || Date.now(),
+    rosa:     existing.rosa || null,
+    capitano: existing.capitano ?? null,
+    ...patch,
+    updatedAt: Date.now()
+  };
+  try {
+    await window._set(window._ref(window._db, `leghe/${currentLegaId}/playerRose/${uid}`), payload);
+    _playerRoseState[uid] = payload;
+    mergePlayerRoseIntoState();
+    return true;
+  } catch(e) { console.warn("_saveMyPlayerRose:", e); return false; }
+}
+
+// Registra l'utente come membro della lega al primo ingresso (se non già presente)
+async function _ensureMyMembership() {
+  if (!currentUser || !currentLegaId || !window._db || !window._onVal || !window._ref) return;
+  const uid = currentUser.uid;
+  // Se l'admin mi ha già aggiunto come partecipante per uid, non serve
+  if (state.partecipanti?.find(p => p.uid === uid)) return;
+  try {
+    const snap = await new Promise((res, rej) => {
+      try { window._onVal(window._ref(window._db, `leghe/${currentLegaId}/playerRose/${uid}`), res, { onlyOnce: true }); }
+      catch(e) { rej(e); }
+    });
+    if (snap.exists()) return; // già iscritto: non sovrascrivere la rosa esistente
+    const nome = currentUser.displayName || currentUser.email?.split('@')[0] || "Giocatore";
+    await window._set(window._ref(window._db, `leghe/${currentLegaId}/playerRose/${uid}`), {
+      nome, joinedAt: Date.now(), rosa: null, capitano: null, updatedAt: Date.now()
+    });
+  } catch(e) { console.warn("_ensureMyMembership:", e); }
+}
+
 // Ritorna l'id della finestra attualmente aperta (1|2|3) o null
 function getCurrentFinestraAperta() {
   const now = Date.now();
@@ -2576,6 +2661,8 @@ function renderHomeCreateForm() {
 function exitLega() {
   currentLegaId = null; currentLegaMeta = null;
   state = defaultLegaState();
+  if (_playerRoseUnsubscribe) { _playerRoseUnsubscribe(); _playerRoseUnsubscribe = null; }
+  _playerRoseState = {};
   adminUnlocked = false; votiUnlocked = false; superadminUnlocked = false;
   aggiornaTabAdmin();
   localStorage.removeItem("fm_lastLega"); localStorage.removeItem("fm_lastLegaMeta");
@@ -3273,6 +3360,8 @@ function entraInLega(legaId, legaState, legaMeta) {
   if (currentUser) addLegaToUser(currentUser.uid, legaId, legaMeta?.nome || legaId);
   listenGlobal(); listenLega(legaId);
   subscribePlayerSostituzioni(legaId);
+  subscribePlayerRose(legaId);
+  if (currentUser) _ensureMyMembership();
   navigate("home");
   initPushBtn();
 }
@@ -3280,6 +3369,8 @@ function entraInLega(legaId, legaState, legaMeta) {
 function exitLega() {
   currentLegaId = null; currentLegaMeta = null;
   state = defaultLegaState();
+  if (_playerRoseUnsubscribe) { _playerRoseUnsubscribe(); _playerRoseUnsubscribe = null; }
+  _playerRoseState = {};
   adminUnlocked = false; votiUnlocked = false; superadminUnlocked = false;
   aggiornaTabAdmin();
   localStorage.removeItem("fm_lastLega"); localStorage.removeItem("fm_lastLegaMeta");
@@ -4511,22 +4602,18 @@ async function _salvaSquadra() {
   }
   if (conflitto) { toast(conflitto, true); return; }
 
-  // Trova o crea il partecipante associato all'utente
-  let partId = _getMyPartId();
-  const nome = currentUser.displayName || currentUser.email?.split('@')[0] || "Giocatore";
-  if (!partId) {
-    // Crea partecipante
-    partId = currentUser.uid;
-    if (!Array.isArray(state.partecipanti)) state.partecipanti = [];
-    state.partecipanti.push({ id: partId, nome, uid: currentUser.uid, capitanoGiocatore: null });
-  }
+  if (!currentUser) { toast("Devi accedere per salvare la squadra.", true); return; }
 
-  state.rose[partId] = JSON.parse(JSON.stringify(bozza));
-  // Salva capitano
-  const part = state.partecipanti.find(p => p.id === partId);
-  if (part) part.capitanoGiocatore = _squadraBozzaCap ? _squadraBozzaCap.nome : null;
-  syncGiocatori();
-  saveState();
+  // Salva la rosa nel nodo self-service (scrivibile dall'utente stesso).
+  // L'admin NON deve fare nulla: il merge mostrerà subito il partecipante.
+  const capitanoNome = _squadraBozzaCap ? _squadraBozzaCap.nome : null;
+  const ok = await _saveMyPlayerRose({
+    rosa: JSON.parse(JSON.stringify(bozza)),
+    capitano: capitanoNome
+  });
+  if (!ok) { toast("Errore nel salvataggio. Riprova.", true); return; }
+
+  renderPage(currentPage());
   toast("✅ Squadra salvata!");
   // Aggiorna bottone salva
   const btn = document.getElementById("btnSalvaSquadra");

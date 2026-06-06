@@ -602,8 +602,10 @@ function buildGiornata() {
 
     // Rosa nascosta dal proprietario, visibile solo dopo il calcio d'inizio.
     // Il proprietario vede sempre la propria.
-    const isMine   = currentUser && p.uid === currentUser.uid;
-    const isHidden = p.uid && _playerRoseState[p.uid]?.nascosta && !isDeadlinePassata() && !isMine;
+    const isMine      = currentUser && p.uid === currentUser.uid;
+    const isNascosta  = p.uid && !!_playerRoseState[p.uid]?.nascosta && !isDeadlinePassata();
+    const isHidden    = isNascosta && !isMine;   // nascosta agli ALTRI
+    const isMineHidden= isNascosta && isMine;    // la MIA rosa è nascosta (mostro il lucchetto anche a me)
 
     if (isHidden) {
       body = `<div style="padding:28px 12px;color:var(--text2);font-size:13px;text-align:center">
@@ -676,7 +678,11 @@ function buildGiornata() {
     }
 
     const pendingWarn = item.pending ? ` <span style="font-size:10px;color:var(--orange)">⚠</span>` : "";
-    const lockIcon = isHidden ? ` <span title="Rosa nascosta" style="font-size:12px">🔒</span>` : "";
+    const lockIcon = isHidden
+      ? ` <span title="Rosa nascosta dal proprietario" style="font-size:12px">🔒</span>`
+      : isMineHidden
+      ? ` <span title="La tua rosa è nascosta agli altri" style="font-size:11px;opacity:.7">🔒</span>`
+      : "";
     return `<div class="acc-item" id="acc_${p.id}" style="width:100%;box-sizing:border-box;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
       <div class="acc-header" style="display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;transition:background .15s;" data-id="${p.id}">
         <span style="font-family:'Outfit',sans-serif;font-size:18px;color:${rankColor(i)};flex-shrink:0">${i<3?medals[i]:i+1}</span>
@@ -4021,10 +4027,10 @@ function renderSquadraPage() {
         ${deadline
           ? `<span style="color:var(--red);font-size:13px">⏱ Deadline scaduta – la squadra non è più modificabile.</span>`
           : `<button class="btn-primary" id="btnSalvaSquadra" disabled>💾 Salva Squadra</button>
-             <button class="btn-sec" id="btnResetBozza">↺ Ripristina salvata</button>`
+             <button class="btn-sec" id="btnResetBozza">↺ Ripristina salvata</button>
+             <span id="squadraPrivacySlot"></span>`
         }
       </div>
-      ${deadline ? '' : `<div class="squadra-privacy-row" id="squadraPrivacyRow"></div>`}
     </div>
 
     ${deadline ? '' : `
@@ -4078,26 +4084,20 @@ function renderSquadraPage() {
 
 // Toggle "nascondi la mia rosa agli altri" (visibile solo se ho una rosa salvata)
 function _renderRosaPrivacyToggle() {
-  const el = document.getElementById("squadraPrivacyRow");
+  const el = document.getElementById("squadraPrivacySlot");
   if (!el || !currentUser) return;
   const mine = _playerRoseState[currentUser.uid];
   const hasRosa = mine?.rosa && Object.values(mine.rosa).some(a => Array.isArray(a) && a.length);
   if (!hasRosa) { el.innerHTML = ""; return; }
   const nascosta = !!mine.nascosta;
-  el.innerHTML = `
-    <button class="btn-sec" id="btnToggleNascondi" style="font-size:13px">
-      ${nascosta ? "👁 Mostra la mia rosa agli altri" : "🙈 Nascondi la mia rosa agli altri"}
-    </button>
-    <span class="hint" style="margin:0;font-size:12px;color:${nascosta ? 'var(--accent)' : 'var(--text2)'}">
-      ${nascosta
-        ? "🔒 La tua rosa è nascosta: gli altri la vedranno solo dopo il calcio d'inizio."
-        : "La tua rosa è attualmente visibile agli altri partecipanti."}
-    </span>`;
+  el.innerHTML = `<button class="btn-sec" id="btnToggleNascondi" style="font-size:13px" title="${nascosta ? 'La tua rosa è nascosta agli altri' : 'Nascondi la tua rosa agli altri fino al calcio d\'inizio'}">
+    ${nascosta ? "👁 Visibile" : "🙈 Nascondi"}
+  </button>`;
   document.getElementById("btnToggleNascondi")?.addEventListener("click", async () => {
     const btn = document.getElementById("btnToggleNascondi");
     if (btn) btn.disabled = true;
     const ok = await _saveMyPlayerRose({ nascosta: !nascosta });
-    if (ok) { toast(nascosta ? "Rosa ora visibile" : "Rosa nascosta agli altri"); }
+    if (ok) { toast(nascosta ? "✅ Rosa ora visibile agli altri" : "🔒 Rosa nascosta agli altri fino all'11 giugno"); }
     else if (btn) btn.disabled = false;
     _renderRosaPrivacyToggle();
   });

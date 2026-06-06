@@ -600,7 +600,18 @@ function buildGiornata() {
     const cap  = p.capitanoGiocatore;
     let body = "";
 
-    if (!rosa || !Object.values(rosa).some(a=>a.length)) {
+    // Rosa nascosta dal proprietario, visibile solo dopo il calcio d'inizio.
+    // Il proprietario vede sempre la propria.
+    const isMine   = currentUser && p.uid === currentUser.uid;
+    const isHidden = p.uid && _playerRoseState[p.uid]?.nascosta && !isDeadlinePassata() && !isMine;
+
+    if (isHidden) {
+      body = `<div style="padding:28px 12px;color:var(--text2);font-size:13px;text-align:center">
+        <span class="material-symbols-outlined" style="font-size:34px;opacity:.55">lock</span>
+        <p style="margin:8px 0 0;font-weight:600">Rosa nascosta dal proprietario</p>
+        <p style="margin:2px 0 0;font-size:11px">Sarà visibile dopo il calcio d'inizio</p>
+      </div>`;
+    } else if (!rosa || !Object.values(rosa).some(a=>a.length)) {
       body = `<div style="padding:12px;color:var(--text2);font-size:12px;text-align:center">Rosa non caricata</div>`;
     } else {
       const trows = Object.keys(RUOLI).map(ruolo => {
@@ -665,10 +676,11 @@ function buildGiornata() {
     }
 
     const pendingWarn = item.pending ? ` <span style="font-size:10px;color:var(--orange)">⚠</span>` : "";
+    const lockIcon = isHidden ? ` <span title="Rosa nascosta" style="font-size:12px">🔒</span>` : "";
     return `<div class="acc-item" id="acc_${p.id}" style="width:100%;box-sizing:border-box;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
       <div class="acc-header" style="display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;transition:background .15s;" data-id="${p.id}">
         <span style="font-family:'Outfit',sans-serif;font-size:18px;color:${rankColor(i)};flex-shrink:0">${i<3?medals[i]:i+1}</span>
-        <span style="font-family:'Outfit',sans-serif;font-size:16px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.nome}${pendingWarn}</span>
+        <span style="font-family:'Outfit',sans-serif;font-size:16px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.nome}${lockIcon}${pendingWarn}</span>
         <span style="font-family:'Outfit',sans-serif;font-size:20px;font-weight:700;color:var(--accent);flex-shrink:0">${item.pts.toFixed(1)}</span>
         <span class="acc-chevron" style="font-size:12px;color:var(--text2);flex-shrink:0;transition:transform .25s">▼</span>
       </div>
@@ -1833,6 +1845,7 @@ async function _saveMyPlayerRose(patch) {
     joinedAt: existing.joinedAt || Date.now(),
     rosa:     existing.rosa || null,
     capitano: existing.capitano ?? null,
+    nascosta: existing.nascosta ?? false,
     ...patch,
     updatedAt: Date.now()
   };
@@ -4011,6 +4024,7 @@ function renderSquadraPage() {
              <button class="btn-sec" id="btnResetBozza">↺ Ripristina salvata</button>`
         }
       </div>
+      ${deadline ? '' : `<div class="squadra-privacy-row" id="squadraPrivacyRow"></div>`}
     </div>
 
     ${deadline ? '' : `
@@ -4059,6 +4073,34 @@ function renderSquadraPage() {
   _renderSquadraUI();
   _bindSquadraEvents(deadline);
   if (deadline) renderSostSelfService();
+  else _renderRosaPrivacyToggle();
+}
+
+// Toggle "nascondi la mia rosa agli altri" (visibile solo se ho una rosa salvata)
+function _renderRosaPrivacyToggle() {
+  const el = document.getElementById("squadraPrivacyRow");
+  if (!el || !currentUser) return;
+  const mine = _playerRoseState[currentUser.uid];
+  const hasRosa = mine?.rosa && Object.values(mine.rosa).some(a => Array.isArray(a) && a.length);
+  if (!hasRosa) { el.innerHTML = ""; return; }
+  const nascosta = !!mine.nascosta;
+  el.innerHTML = `
+    <button class="btn-sec" id="btnToggleNascondi" style="font-size:13px">
+      ${nascosta ? "👁 Mostra la mia rosa agli altri" : "🙈 Nascondi la mia rosa agli altri"}
+    </button>
+    <span class="hint" style="margin:0;font-size:12px;color:${nascosta ? 'var(--accent)' : 'var(--text2)'}">
+      ${nascosta
+        ? "🔒 La tua rosa è nascosta: gli altri la vedranno solo dopo il calcio d'inizio."
+        : "La tua rosa è attualmente visibile agli altri partecipanti."}
+    </span>`;
+  document.getElementById("btnToggleNascondi")?.addEventListener("click", async () => {
+    const btn = document.getElementById("btnToggleNascondi");
+    if (btn) btn.disabled = true;
+    const ok = await _saveMyPlayerRose({ nascosta: !nascosta });
+    if (ok) { toast(nascosta ? "Rosa ora visibile" : "Rosa nascosta agli altri"); }
+    else if (btn) btn.disabled = false;
+    _renderRosaPrivacyToggle();
+  });
 }
 
 function _getMyPartId() {

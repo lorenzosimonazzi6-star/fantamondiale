@@ -1769,3 +1769,10 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
   .rulebook-section h2 { font-size: 19px; }
   .rb-grid { grid-template-columns: 1fr; }
 }
+
+/* Toggle privacy rosa (nascondi/mostra agli altri) */
+.squadra-privacy-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+}
+@media(max-width:600px){ .squadra-privacy-row { gap: 8px; } }

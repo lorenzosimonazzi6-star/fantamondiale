@@ -566,6 +566,10 @@ function renderStats() {
     return;
   }
 
+  // Assicura che i dati playerRose siano sempre mergiati nello state
+  // (necessario se il listener ha sparato mentre eravamo su un'altra pagina)
+  mergePlayerRoseIntoState();
+
   const parts      = state.partecipanti || [];
   const totalParts = parts.filter(p => !!state.rose[p.id]).length;
 

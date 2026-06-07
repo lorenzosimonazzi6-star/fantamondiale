@@ -1833,12 +1833,11 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 .stats-naz-pick.top { color: var(--text); background: rgba(0,255,135,0.1); border: 1px solid rgba(0,255,135,0.2); }
 .stats-naz-pick.top em { color: var(--accent); font-weight: 700; }
 
-/* Scommesse solitarie */
-.stats-unique-list { display: flex; flex-direction: column; gap: 7px; }
-.stats-unique-row  { display: flex; align-items: center; gap: 8px; }
-.stats-unique-name { flex: 1; font-size: 13px; color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stats-unique-naz  { font-size: 12px; color: var(--text2); white-space: nowrap; }
-.stats-unique-owner { font-size: 12px; color: var(--accent2); white-space: nowrap; }
+/* Stats locked (pre-deadline) */
+.stats-locked { text-align: center; padding: 64px 24px; }
+.stats-locked-icon { font-size: 48px; display: block; margin-bottom: 16px; }
+.stats-locked-title { font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 700; color: var(--text); margin: 0 0 10px; }
+.stats-locked-sub { font-size: 14px; color: var(--text2); line-height: 1.6; margin: 0; }
 
 /* Top scorer / top capitano (wide card, 2-col grid) */
 .stats-scorer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; }

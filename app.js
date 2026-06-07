@@ -305,6 +305,10 @@ document.getElementById("drawerClose")?.addEventListener("click", closeMainDrawe
 document.getElementById("drawerOverlay")?.addEventListener("click", closeMainDrawer);
 
 function renderPage(p){
+  // Mostra il tab Statistiche solo dopo la deadline
+  document.querySelectorAll('[data-page="stats"]').forEach(btn => {
+    btn.style.display = isDeadlinePassata() ? "" : "none";
+  });
   if(p==="home")     { renderAnnounceBanner(); renderWinnerBanner(); }
   if(p==="classifica")renderClassifica();
   if(p==="stats")    renderStats();
@@ -561,6 +565,17 @@ function renderStats() {
   const wrap = document.getElementById("stats-content");
   if (!wrap) return;
 
+  // Tab visibile solo dopo la deadline di creazione squadre
+  if (!isDeadlinePassata()) {
+    wrap.innerHTML = `
+      <div class="stats-locked">
+        <span class="stats-locked-icon">📊</span>
+        <p class="stats-locked-title">Statistiche disponibili dopo la deadline</p>
+        <p class="stats-locked-sub">Le rose sono ancora in fase di creazione.<br>Le statistiche si sbloccano l'<strong>11 giugno 2026 alle 21:00</strong>.</p>
+      </div>`;
+    return;
+  }
+
   if (!currentLegaId) {
     wrap.innerHTML = `<p class="hint" style="text-align:center;padding:40px 0">Entra in una lega per vedere le statistiche.</p>`;
     return;
@@ -603,7 +618,6 @@ function renderStats() {
 
   const allPlayers  = Object.values(ownership).sort((a, b) => b.count - a.count);
   const topPlayers  = allPlayers.slice(0, 10);
-  const uniqueList  = allPlayers.filter(g => g.count === 1);
   const topCaptains = Object.entries(captainMap).sort((a, b) => b[1].count - a[1].count);
 
   // Scelte per nazione: per ogni nazione, quali giocatori sono stati scelti e da quanti
@@ -715,25 +729,6 @@ function renderStats() {
         </div>
       </div>
 
-      <!-- Scommesse solitarie -->
-      <div class="stats-card">
-        <h3 class="stats-card-title">💎 Scommesse solitarie</h3>
-        <p class="stats-subtitle">Scelti da un solo partecipante</p>
-        ${uniqueList.length === 0
-          ? `<p class="hint">Nessun giocatore esclusivo.</p>`
-          : `<div class="stats-unique-list">
-              ${uniqueList.slice(0, 12).map(g => `
-                <div class="stats-unique-row">
-                  <span class="stats-own-flag">${_ruoloIcon(g.ruolo)}</span>
-                  <span class="stats-unique-name">${g.nome}</span>
-                  <span class="stats-unique-naz">${g.nazione}</span>
-                  <span class="stats-unique-owner">↳ ${g.owners[0]}</span>
-                </div>
-              `).join("")}
-              ${uniqueList.length > 12 ? `<p class="hint" style="margin:8px 0 0;font-size:12px">+${uniqueList.length - 12} altri</p>` : ""}
-            </div>`
-        }
-      </div>
 
       <!-- Giocatori più redditizi -->
       <div class="stats-card stats-card--wide">

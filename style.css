@@ -1770,6 +1770,110 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
   .rb-grid { grid-template-columns: 1fr; }
 }
 
+/* ── STATISTICHE LEGA ────────────────────────────────────── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.stats-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+}
+.stats-card--wide { grid-column: 1 / -1; }
+.stats-card--full { grid-column: 1 / -1; }
+.stats-card-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 16px;
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  padding-bottom: 10px;
+}
+.stats-subtitle { font-size: 12px; color: var(--text2); margin: -10px 0 12px; }
+.stats-rank-num { font-size: 12px; color: var(--text2); font-weight: 700; min-width: 20px; text-align: center; }
+
+/* Ownership (giocatori più scelti) */
+.stats-ownership-list { display: flex; flex-direction: column; gap: 7px; }
+.stats-own-row {
+  display: grid;
+  grid-template-columns: 22px 1fr 22px auto 100px 40px;
+  align-items: center;
+  gap: 8px;
+}
+.stats-own-rank { font-size: 12px; color: var(--text2); font-weight: 700; text-align: center; }
+.stats-own-name { font-size: 14px; color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats-own-flag { font-size: 14px; text-align: center; }
+.stats-own-naz  { font-size: 12px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats-own-bar-wrap { height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; }
+.stats-own-bar  { height: 100%; background: var(--accent); border-radius: 3px; }
+.stats-own-pct  { font-size: 12px; color: var(--accent); font-weight: 700; text-align: right; white-space: nowrap; }
+
+/* Capitani */
+.stats-cap-list { display: flex; flex-direction: column; gap: 10px; }
+.stats-cap-row  { display: flex; align-items: center; gap: 10px; }
+.stats-cap-name { flex: 1; font-size: 14px; color: var(--text); font-weight: 600; }
+.stats-cap-pct  { font-size: 12px; color: var(--accent); font-weight: 700; }
+
+/* Scelte per nazione */
+.stats-naz-scelte-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; padding-right: 4px; }
+.stats-naz-scelta-row  { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+.stats-naz-scelta-row:last-child { border-bottom: none; }
+.stats-naz-scelta-naz  { font-size: 12px; color: var(--text2); font-weight: 600; min-width: 108px; padding-top: 2px; }
+.stats-naz-scelta-picks { display: flex; flex-wrap: wrap; gap: 5px; }
+.stats-naz-pick { font-size: 12px; color: var(--text2); background: rgba(255,255,255,0.05); border-radius: 5px; padding: 2px 8px; white-space: nowrap; }
+.stats-naz-pick em { font-style: normal; color: var(--text2); margin-left: 3px; }
+.stats-naz-pick.top { color: var(--text); background: rgba(0,255,135,0.1); border: 1px solid rgba(0,255,135,0.2); }
+.stats-naz-pick.top em { color: var(--accent); font-weight: 700; }
+
+/* Scommesse solitarie */
+.stats-unique-list { display: flex; flex-direction: column; gap: 7px; }
+.stats-unique-row  { display: flex; align-items: center; gap: 8px; }
+.stats-unique-name { flex: 1; font-size: 13px; color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats-unique-naz  { font-size: 12px; color: var(--text2); white-space: nowrap; }
+.stats-unique-owner { font-size: 12px; color: var(--accent2); white-space: nowrap; }
+
+/* Top scorer / top capitano (wide card, 2-col grid) */
+.stats-scorer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; }
+.stats-scorer-row  { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.stats-scorer-name { flex: 1; font-size: 14px; color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats-scorer-naz  { font-size: 12px; color: var(--text2); white-space: nowrap; }
+.stats-scorer-sub  { font-size: 11px; color: var(--text2); white-space: nowrap; }
+.stats-scorer-pts  { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 700; color: var(--accent); min-width: 44px; text-align: right; }
+
+/* Tracker sostituzioni */
+.stats-sost-list { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.stats-sost-row  { padding: 16px; background: rgba(0,0,0,0.15); border-radius: 10px; }
+.stats-sost-header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.stats-sost-nome   { flex: 1; font-size: 15px; font-weight: 700; color: var(--text); }
+.stats-sost-count  { font-size: 13px; font-weight: 700; color: var(--accent); }
+.stats-sost-count.low  { color: #FFD700; }
+.stats-sost-count.full { color: var(--accent2); }
+.stats-sost-bar-wrap { height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; margin-bottom: 12px; }
+.stats-sost-bar      { height: 100%; background: var(--accent); border-radius: 3px; }
+.stats-sost-bar.full { background: var(--accent2); }
+.stats-sost-finestra { margin-top: 8px; }
+.stats-sost-finestra-label { font-size: 11px; color: var(--text2); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 5px; }
+.stats-sost-swaps { display: flex; flex-wrap: wrap; gap: 8px; }
+.stats-sost-swap  { font-size: 12px; background: rgba(0,177,255,0.08); border: 1px solid rgba(0,177,255,0.15); border-radius: 6px; padding: 4px 10px; color: var(--text); white-space: nowrap; }
+.stats-sost-swap .out { color: var(--accent2); }
+.stats-sost-swap .in  { color: var(--accent); }
+
+@media (max-width: 768px) {
+  .stats-grid { grid-template-columns: 1fr; }
+  .stats-scorer-grid { grid-template-columns: 1fr; }
+  .stats-sost-list { grid-template-columns: 1fr; }
+  .stats-own-naz  { display: none; }
+  .stats-own-row  { grid-template-columns: 22px 1fr 22px 84px 34px; }
+}
+
 /* Toggle privacy rosa (nascondi/mostra agli altri) */
 .squadra-privacy-row {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;

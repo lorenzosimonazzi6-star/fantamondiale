@@ -307,6 +307,7 @@ document.getElementById("drawerOverlay")?.addEventListener("click", closeMainDra
 function renderPage(p){
   if(p==="home")     { renderAnnounceBanner(); renderWinnerBanner(); }
   if(p==="classifica")renderClassifica();
+  if(p==="stats")    renderStats();
   if(p==="squadra")renderSquadraPage();
   if(p==="giocatori")renderGiocatoriPage();
   if(p==="giornata")renderGiornata();
@@ -554,6 +555,265 @@ document.querySelectorAll(".sortable").forEach(th => {
     renderClassifica();
   });
 });
+
+// ── STATISTICHE LEGA ─────────────────────────────────────────
+function renderStats() {
+  const wrap = document.getElementById("stats-content");
+  if (!wrap) return;
+
+  if (!currentLegaId) {
+    wrap.innerHTML = `<p class="hint" style="text-align:center;padding:40px 0">Entra in una lega per vedere le statistiche.</p>`;
+    return;
+  }
+
+  const parts      = state.partecipanti || [];
+  const totalParts = parts.filter(p => !!state.rose[p.id]).length;
+
+  if (!totalParts) {
+    wrap.innerHTML = `<p class="hint" style="text-align:center;padding:40px 0">Nessuna rosa ancora salvata nella lega.</p>`;
+    return;
+  }
+
+  // ── Ownership map: chiave "nome||nazione" → { nome, ruolo, nazione, count, owners[] }
+  const ownership   = {};
+  const captainMap  = {};
+
+  for (const p of parts) {
+    const rosa = state.rose[p.id];
+    if (!rosa) continue;
+    for (const [ruolo, arr] of Object.entries(rosa)) {
+      for (const g of arr) {
+        const key = g.nome + "||" + (g.nazione || "");
+        if (!ownership[key]) ownership[key] = { nome: g.nome, ruolo, nazione: g.nazione || "", count: 0, owners: [] };
+        ownership[key].count++;
+        ownership[key].owners.push(p.nome);
+      }
+    }
+    const cap = p.capitanoGiocatore;
+    if (cap) {
+      if (!captainMap[cap]) captainMap[cap] = { count: 0, owners: [] };
+      captainMap[cap].count++;
+      captainMap[cap].owners.push(p.nome);
+    }
+  }
+
+  const allPlayers  = Object.values(ownership).sort((a, b) => b.count - a.count);
+  const topPlayers  = allPlayers.slice(0, 10);
+  const uniqueList  = allPlayers.filter(g => g.count === 1);
+  const topCaptains = Object.entries(captainMap).sort((a, b) => b[1].count - a[1].count);
+
+  // Scelte per nazione: per ogni nazione, quali giocatori sono stati scelti e da quanti
+  // Struttura: { nazione → { nomeGiocatore → count } }
+  const nazioneScelte = {};
+  for (const p of parts) {
+    const rosa = state.rose[p.id];
+    if (!rosa) continue;
+    for (const [, arr] of Object.entries(rosa)) {
+      for (const g of arr) {
+        const naz = g.nazione || "";
+        if (!nazioneScelte[naz]) nazioneScelte[naz] = {};
+        nazioneScelte[naz][g.nome] = (nazioneScelte[naz][g.nome] || 0) + 1;
+      }
+    }
+  }
+  // Ordina: prima le nazioni con più disaccordo (più scelte diverse), poi per nazione
+  const nazioniOrdinate = Object.entries(nazioneScelte)
+    .map(([naz, picks]) => {
+      const sorted = Object.entries(picks).sort((a, b) => b[1] - a[1]);
+      const topCount = sorted[0]?.[1] || 0;
+      const unique   = sorted.length; // numero di giocatori diversi scelti
+      return { naz, picks: sorted, topCount, unique };
+    })
+    .sort((a, b) => b.unique - a.unique || a.naz.localeCompare(b.naz));
+
+  // ── Scoring stats ────────────────────────────────────────────
+  const hasVoti  = Object.keys(globalState.voti || {}).length > 0;
+  let topScorers = [], topCapScorers = [];
+
+  if (hasVoti) {
+    // Giocatori più redditizi: punteggio base (senza bonus capitano)
+    topScorers = Object.values(ownership)
+      .map(g => ({ ...g, pts: calcolaTotGiocatore(g.nome, g.ruolo, g.nazione, null, null) }))
+      .filter(g => g.pts > 0)
+      .sort((a, b) => b.pts - a.pts)
+      .slice(0, 8);
+
+    // Rendimento capitani: punteggio con bonus capitano (via partId)
+    topCapScorers = parts
+      .filter(p => p.capitanoGiocatore && state.rose[p.id])
+      .map(p => {
+        const capNome = p.capitanoGiocatore;
+        let capRuolo = null, capNazione = null;
+        for (const [ruolo, arr] of Object.entries(state.rose[p.id] || {})) {
+          const found = arr.find(g => g.nome === capNome);
+          if (found) { capRuolo = ruolo; capNazione = found.nazione; break; }
+        }
+        const pts = capRuolo ? calcolaTotGiocatore(capNome, capRuolo, capNazione, p.id, null) : 0;
+        return { partNome: p.nome, capNome, capNazione, capRuolo, pts };
+      })
+      .sort((a, b) => b.pts - a.pts);
+  }
+
+  // ── HTML ─────────────────────────────────────────────────────
+  wrap.innerHTML = `
+    <div class="stats-grid">
+
+      <!-- Giocatori più scelti -->
+      <div class="stats-card stats-card--wide">
+        <h3 class="stats-card-title">🏅 Giocatori più scelti</h3>
+        <div class="stats-ownership-list">
+          ${topPlayers.map((g, i) => {
+            const pct = Math.round((g.count / totalParts) * 100);
+            return `<div class="stats-own-row">
+              <span class="stats-own-rank">${i + 1}</span>
+              <span class="stats-own-name">${g.nome}</span>
+              <span class="stats-own-flag">${_ruoloIcon(g.ruolo)}</span>
+              <span class="stats-own-naz">${g.nazione}</span>
+              <div class="stats-own-bar-wrap"><div class="stats-own-bar" style="width:${pct}%"></div></div>
+              <span class="stats-own-pct">${g.count}/${totalParts}</span>
+            </div>`;
+          }).join("")}
+        </div>
+      </div>
+
+      <!-- Capitani più scelti -->
+      <div class="stats-card">
+        <h3 class="stats-card-title">👑 Capitani più scelti</h3>
+        ${topCaptains.length === 0
+          ? `<p class="hint">Nessun capitano ancora scelto.</p>`
+          : `<div class="stats-cap-list">
+              ${topCaptains.map(([nome, d], i) => {
+                const pct = Math.round((d.count / totalParts) * 100);
+                return `<div class="stats-cap-row">
+                  <span class="stats-rank-num">${i + 1}</span>
+                  <span class="stats-cap-name">${nome}</span>
+                  <span class="stats-cap-pct">${d.count}/${totalParts} · ${pct}%</span>
+                </div>`;
+              }).join("")}
+            </div>`
+        }
+      </div>
+
+      <!-- Scelte per nazione -->
+      <div class="stats-card">
+        <h3 class="stats-card-title">🗺 Scelte per nazione</h3>
+        <p class="stats-subtitle">Prima: nazioni con più scelte diverse (disaccordo)</p>
+        <div class="stats-naz-scelte-list">
+          ${nazioniOrdinate.map(({ naz, picks, unique }) => {
+            const picksHtml = picks.map(([nome, cnt]) =>
+              `<span class="stats-naz-pick ${cnt === picks[0][1] ? "top" : ""}">${nome} <em>${cnt}</em></span>`
+            ).join("");
+            return `<div class="stats-naz-scelta-row">
+              <span class="stats-naz-scelta-naz">${naz}</span>
+              <div class="stats-naz-scelta-picks">${picksHtml}</div>
+            </div>`;
+          }).join("")}
+        </div>
+      </div>
+
+      <!-- Scommesse solitarie -->
+      <div class="stats-card">
+        <h3 class="stats-card-title">💎 Scommesse solitarie</h3>
+        <p class="stats-subtitle">Scelti da un solo partecipante</p>
+        ${uniqueList.length === 0
+          ? `<p class="hint">Nessun giocatore esclusivo.</p>`
+          : `<div class="stats-unique-list">
+              ${uniqueList.slice(0, 12).map(g => `
+                <div class="stats-unique-row">
+                  <span class="stats-own-flag">${_ruoloIcon(g.ruolo)}</span>
+                  <span class="stats-unique-name">${g.nome}</span>
+                  <span class="stats-unique-naz">${g.nazione}</span>
+                  <span class="stats-unique-owner">↳ ${g.owners[0]}</span>
+                </div>
+              `).join("")}
+              ${uniqueList.length > 12 ? `<p class="hint" style="margin:8px 0 0;font-size:12px">+${uniqueList.length - 12} altri</p>` : ""}
+            </div>`
+        }
+      </div>
+
+      <!-- Giocatori più redditizi -->
+      <div class="stats-card stats-card--wide">
+        <h3 class="stats-card-title">⭐ Giocatori più redditizi</h3>
+        ${!hasVoti
+          ? `<p class="hint">Disponibile dopo l'inserimento dei primi voti.</p>`
+          : topScorers.length === 0
+            ? `<p class="hint">Nessun voto inserito ancora.</p>`
+            : `<div class="stats-scorer-grid">
+                ${topScorers.map((g, i) => `
+                  <div class="stats-scorer-row">
+                    <span class="stats-rank-num">${i + 1}</span>
+                    <span class="stats-own-flag">${_ruoloIcon(g.ruolo)}</span>
+                    <span class="stats-scorer-name">${g.nome}</span>
+                    <span class="stats-scorer-naz">${g.nazione}</span>
+                    <span class="stats-scorer-pts">${g.pts.toFixed(1)}</span>
+                  </div>
+                `).join("")}
+              </div>`
+        }
+      </div>
+
+      <!-- Rendimento capitani -->
+      <div class="stats-card stats-card--wide">
+        <h3 class="stats-card-title">🎖 Rendimento capitani</h3>
+        ${!hasVoti
+          ? `<p class="hint">Disponibile dopo l'inserimento dei primi voti.</p>`
+          : topCapScorers.length === 0
+            ? `<p class="hint">Nessun capitano con voti ancora.</p>`
+            : `<div class="stats-scorer-grid">
+                ${topCapScorers.map((c, i) => `
+                  <div class="stats-scorer-row">
+                    <span class="stats-rank-num">${i + 1}</span>
+                    <span class="stats-own-flag">${_ruoloIcon(c.capRuolo)}</span>
+                    <span class="stats-scorer-name">${c.capNome}</span>
+                    <span class="stats-scorer-sub">↳ ${c.partNome}</span>
+                    <span class="stats-scorer-naz">${c.capNazione || ""}</span>
+                    <span class="stats-scorer-pts">${c.pts.toFixed(1)}</span>
+                  </div>
+                `).join("")}
+              </div>`
+        }
+      </div>
+
+      <!-- Tracker Sostituzioni -->
+      <div class="stats-card stats-card--full">
+        <h3 class="stats-card-title">🔄 Tracker Sostituzioni</h3>
+        <div class="stats-sost-list">
+          ${parts.map(p => {
+            const sost    = getSostEffective(p.id);
+            // Primo passaggio: conta il totale
+            let totalUsed = 0;
+            for (const fId of Object.keys(FINESTRE_TIMING)) totalUsed += (sost[fId] || []).length;
+            // Secondo passaggio: costruisce lo storico per finestra
+            const finestreHtml = Object.entries(FINESTRE_TIMING).map(([fId, f]) => {
+              const sostArr = sost[fId] || [];
+              if (!sostArr.length) return "";
+              return `<div class="stats-sost-finestra">
+                <span class="stats-sost-finestra-label">${f.label}</span>
+                <div class="stats-sost-swaps">
+                  ${sostArr.map(s => {
+                    const outNome = s.outNome || s.out || "?";
+                    const inNome  = s.inNome  || s.in  || "?";
+                    return `<span class="stats-sost-swap">${_ruoloIcon(s.ruolo)} <span class="out">${outNome}</span> → <span class="in">${inNome}</span></span>`;
+                  }).join("")}
+                </div>
+              </div>`;
+            }).join("");
+            const pct = Math.round(totalUsed / MAX_SOST_TOTALI * 100);
+            return `<div class="stats-sost-row">
+              <div class="stats-sost-header">
+                <span class="stats-sost-nome">${p.nome}</span>
+                <span class="stats-sost-count ${totalUsed === MAX_SOST_TOTALI ? "full" : totalUsed >= MAX_SOST_TOTALI - 1 ? "low" : ""}">${totalUsed}/${MAX_SOST_TOTALI}</span>
+              </div>
+              <div class="stats-sost-bar-wrap"><div class="stats-sost-bar ${totalUsed === MAX_SOST_TOTALI ? "full" : ""}" style="width:${pct}%"></div></div>
+              ${finestreHtml || `<p class="hint" style="margin:4px 0 0;font-size:12px">Nessuna sostituzione effettuata.</p>`}
+            </div>`;
+          }).join("")}
+        </div>
+      </div>
+
+    </div>
+  `;
+}
 
 // ── GIORNATA ─────────────────────────────────────────────────
 function renderGiornata() { buildGiornata(); }
@@ -1938,11 +2198,12 @@ function subscribePlayerSostituzioni(legaId) {
   const path = window._ref(window._db, `leghe/${legaId}/playerSostituzioni`);
   _playerSostUnsubscribe = window._onVal(path, snap => {
     _playerSostState = snap.val() || {};
-    // Re-render se siamo nella pagina classifica o giornata
+    // Re-render se siamo nella pagina classifica, giornata, squadra o stats
     const activePage = document.querySelector(".page.active")?.id;
     if (activePage === "page-classifica") renderClassifica();
     if (activePage === "page-giornata")   renderGiornata();
     if (activePage === "page-squadra")    renderSostSelfService();
+    if (activePage === "page-stats")      renderStats();
   });
 }
 

@@ -107,7 +107,7 @@ const MATCHES = {
 // Fasi eliminatorie hanno supplementari possibili → finestra più lunga
 const GIORNATE_ELIMINATORIE = new Set(["4","5","6","7","8"]);
 const FINESTRA_GIRONI_MS    = 120 * 60 * 1000; // 120 min
-const FINESTRA_ELIM_MS      = 165 * 60 * 1000; // 165 min (supplementari inclusi)
+const FINESTRA_ELIM_MS      = 150 * 60 * 1000; // 150 min (2h30m — copre ET, si ferma prima dei rigori)
 const POLLING_INTERVAL_MS   =   5 * 60 * 1000; // polling ogni 5 min
 
 // ── FIREBASE ADMIN INIT ────────────────────────────────────
@@ -148,6 +148,33 @@ async function shouldPoll(db, eventId, nowMs) {
   if (nowMs - lastPolled >= POLLING_INTERVAL_MS) {
     await ref.set(nowMs);
     return true;
+  }
+  return false;
+}
+
+// Verifica se la partita è già stata congelata (rigori rilevati)
+async function isMatchFrozen(db, eventId) {
+  const snap = await db.ref(`pollerState/${eventId}/frozen`).once("value");
+  return snap.val() === true;
+}
+
+// Congela la partita: nessun ulteriore aggiornamento dei voti
+async function freezeMatch(db, eventId) {
+  await db.ref(`pollerState/${eventId}/frozen`).set(true);
+  console.log(`[poller] 🔒 Partita ${eventId} congelata — rigori rilevati`);
+}
+
+// Rileva se la lotteria dei rigori è iniziata dagli incident di SofaScore
+function detectShootout(incidents) {
+  const incList = incidents?.incidents || [];
+  for (const inc of incList) {
+    // SofaScore usa incidentClass "shootout" o period "penalties"/"shootout" per i tiri
+    if (inc.incidentClass === "shootout")       return true;
+    if (inc.incidentClass === "penaltyShootout") return true;
+    if (inc.period === "shootout")              return true;
+    if (inc.period === "penalties")             return true;
+    // Fallback: incidentType "penaltyShootout"
+    if (inc.incidentType === "penaltyShootout") return true;
   }
   return false;
 }
@@ -353,6 +380,14 @@ exports.handler = async function () {
 
   const results = [];
   for (const match of activeMatches) {
+    // Salta se la partita è già stata congelata (rigori rilevati in precedenza)
+    const frozen = await isMatchFrozen(db, match.eventId);
+    if (frozen) {
+      console.log(`[poller] 🔒 ${match.home}-${match.away}: congelato (rigori)`);
+      results.push(`🔒 ${match.home}-${match.away}: congelato`);
+      continue;
+    }
+
     const doPoll = await shouldPoll(db, match.eventId, now);
     if (!doPoll) {
       console.log(`[poller] ⏭ Skip ${match.home}-${match.away} (polling < 5 min fa)`);
@@ -365,6 +400,15 @@ exports.handler = async function () {
         fetchRapidAPI(`/matches/get-lineups?matchId=${match.eventId}`),
         fetchRapidAPI(`/matches/get-incidents?matchId=${match.eventId}`),
       ]);
+
+      // Rileva lotteria dei rigori: se iniziata, congela e non scrivere
+      if (GIORNATE_ELIMINATORIE.has(match.giornata) && detectShootout(incidents)) {
+        await freezeMatch(db, match.eventId);
+        results.push(`⚠️ ${match.home}-${match.away}: rigori rilevati → congelato`);
+        console.log(`[poller] ⚠️ ${match.home}-${match.away}: shootout rilevato, voti NON aggiornati`);
+        continue;
+      }
+
       const voti = await parseLineups(lineups, incidents, match);
       await writeVoti(db, match.giornata, voti);
       const nHome = Object.keys(voti[match.home] || {}).length;

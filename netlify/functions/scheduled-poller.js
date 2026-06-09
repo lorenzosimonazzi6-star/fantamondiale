@@ -319,7 +319,7 @@ async function parseLineups(lineups, incidents, match) {
       const p      = entry.player;
       const stats  = entry.statistics;
       const ruolo  = mapPosition(entry.position || p.position);
-      const rating = stats?.rating ? Math.round(parseFloat(stats.rating) * 10) / 10 : null;
+      const rating = stats?.rating ? Math.round(parseFloat(stats.rating) * 100) / 100 : null;
       const sv     = entry.substitute === true && !(stats?.minutesPlayed > 0);
       const flags  = extractFlags(stats, ruolo, goalsAgainst, penaltyAgainst, cards[p.name]);
 

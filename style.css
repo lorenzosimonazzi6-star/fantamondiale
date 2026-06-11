@@ -1866,11 +1866,29 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 .stats-sost-swap .in  { color: var(--accent); }
 
 @media (max-width: 768px) {
-  .stats-grid { grid-template-columns: 1fr; }
-  .stats-scorer-grid { grid-template-columns: 1fr; }
-  .stats-sost-list { grid-template-columns: 1fr; }
-  .stats-own-naz  { display: none; }
-  .stats-own-row  { grid-template-columns: 22px 1fr 22px 84px 34px; }
+  .stats-grid          { grid-template-columns: 1fr; }
+  .stats-scorer-grid   { grid-template-columns: 1fr; }
+  .stats-sost-list     { grid-template-columns: 1fr; }
+  .stats-card          { padding: 16px; }
+  .stats-card-title    { font-size: 15px; margin-bottom: 12px; padding-bottom: 8px; }
+  /* Ownership */
+  .stats-own-naz       { display: none; }
+  .stats-own-row       { grid-template-columns: 20px 1fr 20px 72px 34px; gap: 6px; }
+  .stats-own-name      { font-size: 13px; }
+  /* Scelte per nazione */
+  .stats-naz-scelta-naz  { min-width: 80px; width: 80px; font-size: 11px; }
+  .stats-naz-pick        { font-size: 11px; padding: 2px 6px; }
+  .stats-naz-scelte-list { max-height: 260px; }
+  /* Scorer */
+  .stats-scorer-pts    { font-size: 16px; min-width: 38px; }
+  .stats-scorer-name   { font-size: 13px; }
+  .stats-scorer-naz,
+  .stats-scorer-sub    { font-size: 11px; }
+  /* Sostituzioni */
+  .stats-sost-row      { padding: 12px; }
+  .stats-sost-nome     { font-size: 14px; }
+  .stats-sost-swap     { white-space: normal; word-break: break-word; font-size: 11px; padding: 3px 8px; }
+  .stats-sost-finestra-label { font-size: 10px; }
 }
 
 /* Toggle privacy rosa (nascondi/mostra agli altri) */

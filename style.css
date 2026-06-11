@@ -1867,28 +1867,39 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 .stats-sost-swap .in  { color: var(--accent); }
 
 @media (max-width: 768px) {
-  .stats-grid          { grid-template-columns: 1fr; }
-  .stats-scorer-grid   { grid-template-columns: 1fr; }
+  /* Layout */
+  .stats-grid          { grid-template-columns: 1fr; gap: 14px; overflow-x: hidden; }
+  .stats-scorer-grid   { grid-template-columns: 1fr; gap: 6px; }
   .stats-sost-list     { grid-template-columns: 1fr; }
-  .stats-card          { padding: 16px; }
-  .stats-card-title    { font-size: 15px; margin-bottom: 12px; padding-bottom: 8px; }
+  .stats-card          { padding: 14px; overflow: hidden; }
+  .stats-card-title    { font-size: 14px; margin-bottom: 10px; padding-bottom: 8px; }
+
   /* Ownership */
   .stats-own-naz       { display: none; }
-  .stats-own-row       { grid-template-columns: 20px 1fr 20px 72px 34px; gap: 6px; }
+  .stats-own-row       { grid-template-columns: 20px 1fr 20px 68px 34px; gap: 5px; }
   .stats-own-name      { font-size: 13px; }
-  /* Scelte per nazione */
-  .stats-naz-scelta-naz  { min-width: 80px; width: 80px; font-size: 11px; }
-  .stats-naz-pick        { font-size: 11px; padding: 2px 6px; }
-  .stats-naz-scelte-list { max-height: 260px; }
-  /* Scorer */
-  .stats-scorer-pts    { font-size: 16px; min-width: 38px; }
+
+  /* Scorer rows — nasconde la nazione (troppo lunga su mobile) */
+  .stats-scorer-naz    { display: none; }
+  .stats-scorer-sub    { font-size: 11px; white-space: nowrap; overflow: hidden; max-width: 40px; }
+  .stats-scorer-pts    { font-size: 15px; min-width: 34px; }
   .stats-scorer-name   { font-size: 13px; }
-  .stats-scorer-naz,
-  .stats-scorer-sub    { font-size: 11px; }
+  .stats-scorer-row    { min-width: 0; }
+
+  /* Capitani più scelti */
+  .stats-cap-row       { gap: 8px; }
+  .stats-cap-name      { font-size: 13px; }
+  .stats-cap-pct       { font-size: 11px; }
+
+  /* Scelte per nazione */
+  .stats-naz-scelta-naz  { min-width: 76px; width: 76px; font-size: 11px; }
+  .stats-naz-pick        { font-size: 10px; padding: 2px 5px; }
+  .stats-naz-scelte-list { max-height: 240px; }
+
   /* Sostituzioni */
-  .stats-sost-row      { padding: 12px; }
-  .stats-sost-nome     { font-size: 14px; }
-  .stats-sost-swap     { white-space: normal; word-break: break-word; font-size: 11px; padding: 3px 8px; }
+  .stats-sost-row      { padding: 10px 12px; }
+  .stats-sost-nome     { font-size: 13px; }
+  .stats-sost-swap     { white-space: normal; word-break: break-word; font-size: 11px; padding: 3px 7px; }
   .stats-sost-finestra-label { font-size: 10px; }
 }
 

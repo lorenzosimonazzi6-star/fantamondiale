@@ -3978,11 +3978,14 @@ function checkUrlLega() {
 
 
 // ── SUPERADMIN MODAL ──
-document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("btnNavSuperadmin")?.addEventListener("click", () => {
+// Accesso via scorciatoia nascosta: Ctrl+Shift+S
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && e.shiftKey && e.key === "S") {
     document.getElementById("superadminModal").style.display = "flex";
     setTimeout(() => document.getElementById("superModalPwd")?.focus(), 50);
-  });
+  }
+});
+document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnSuperModalSubmit")?.addEventListener("click", async () => {
     const val = document.getElementById("superModalPwd").value;
     const hash = await sha256(val);

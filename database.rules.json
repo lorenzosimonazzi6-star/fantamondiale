@@ -46,12 +46,13 @@
           }
         },
 
-        // playerRose: ogni utente autenticato gestisce SOLO la propria iscrizione e rosa.
-        // È così che un partecipante si auto-registra alla lega (nome, rosa, capitano)
-        // senza dover passare dall'admin. Lettura aperta (serve a classifica e calcolo).
+        // playerRose: prima della deadline ogni utente legge solo la propria rosa.
+        // Dopo la deadline (2026-06-11T19:00:00Z = 1781204400000ms) tutti i membri
+        // autenticati possono leggere tutto (serve a classifica e calcolo punteggi).
+        // L'adminUid della lega può sempre leggere tutto.
         "playerRose": {
-          ".read": "auth != null",
           "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || now >= 1781204400000 || root.child('leghe').child($legaId).child('meta').child('adminUid').val() === auth.uid)",
             ".write": "auth != null && auth.uid === $uid"
           }
         },

@@ -592,11 +592,10 @@ function renderStats() {
   const totalParts = parts.filter(p => !!state.rose[p.id]).length;
 
   if (!totalParts) {
-    wrap.innerHTML = `<div style="text-align:center;padding:40px 0;color:var(--text-2)">
+    wrap.innerHTML = `<div style="text-align:center;padding:40px 0;color:var(--text2)">
       <span class="material-symbols-outlined" style="font-size:32px;display:block;margin-bottom:8px;animation:spin 1.2s linear infinite">sync</span>
-      <p style="margin:0">Caricamento statistiche...</p>
+      <p style="margin:0;font-size:14px">Caricamento statistiche...</p>
     </div>`;
-    subscribePlayerRose(currentLegaId);
     return;
   }
 

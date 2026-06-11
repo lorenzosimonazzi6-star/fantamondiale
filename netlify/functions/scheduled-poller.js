@@ -418,11 +418,13 @@ async function parseLineups(lineups, incidents, match, playerIndex, playerAliase
   return result;
 }
 
+function safeKey(s) { return String(s).replace(/[.#$[\]]/g, "_"); }
+
 async function writeVoti(db, giornata, votiNuovi) {
   const writes = [];
   for (const [nazione, giocatori] of Object.entries(votiNuovi)) {
     for (const [nome, dati] of Object.entries(giocatori)) {
-      const ref  = db.ref(`global/voti/${nazione}/${giornata}/${nome}`);
+      const ref  = db.ref(`global/voti/${nazione}/${giornata}/${safeKey(nome)}`);
       const snap = await ref.once("value");
       const existing = snap.val() || {};
       // Preserva flags solo se modificati manualmente dal superadmin

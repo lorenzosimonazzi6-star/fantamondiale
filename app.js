@@ -190,7 +190,8 @@ function listenLega(legaId){
   if(_fbUnsubLega){ _fbUnsubLega(); _fbUnsubLega=null; }
   _fbUnsubLega = window._onVal(window._ref(window._db,"leghe/"+legaId+"/state"),(snap)=>{
     const d=snap.val();if(!d)return;
-    if((d._updatedAt||0)<=(state._updatedAt||0))return;
+    const roseVuote = !state.rose || Object.keys(state.rose).length === 0;
+    if((d._updatedAt||0)<=(state._updatedAt||0) && !roseVuote)return;
     state=sanitizeLegaState(d);
     mergePlayerRoseIntoState(); // riapplica iscrizioni/rose self-service
     saveLocalOnly();renderPage(currentPage());
@@ -428,6 +429,8 @@ function calcVotoGiornata(sv_entry, ruolo, isCap) {
   return Math.round(tot * 10) / 10;
 }
 
+function safeKey(s) { return String(s).replace(/[.#$[\]]/g, "_"); }
+
 function calcolaTotGiocatore(nomeGioc, ruolo, nazione, partId, soloGiornata) {
   const votiNaz = globalState.voti[nazione] || {};
   let tot = 0;
@@ -437,7 +440,7 @@ function calcolaTotGiocatore(nomeGioc, ruolo, nazione, partId, soloGiornata) {
   const part = partId ? state.partecipanti.find(p => p.id === partId) : null;
   const isCap = !!(part && part.capitanoGiocatore === nomeGioc);
   for (const gVoti of Object.values(gMap)) {
-    const entry = gVoti[nomeGioc];
+    const entry = gVoti[safeKey(nomeGioc)];
     if (entry === undefined) continue;
     const v = calcVotoGiornata(entry, ruolo, isCap);
     if (v !== null) tot += v;
@@ -487,7 +490,7 @@ function hasPendingVoti(partId, gId) {
   if (!rosa) return false;
   for (const [, arr] of Object.entries(rosa)) {
     for (const g of arr) {
-      const entry = globalState.voti[g.nazione]?.[gId]?.[g.nome];
+      const entry = globalState.voti[g.nazione]?.[gId]?.[safeKey(g.nome)];
       if (!entry) return true;
     }
   }
@@ -498,7 +501,7 @@ function countPendingVotiSquadra(naz, gId) {
   const players = getGiocatoriNazione(naz);
   let pending = 0;
   for (const g of players) {
-    const entry = globalState.voti[naz]?.[gId]?.[g.nome];
+    const entry = globalState.voti[naz]?.[gId]?.[safeKey(g.nome)];
     if (!entry) pending++;
   }
   return pending;
@@ -589,7 +592,11 @@ function renderStats() {
   const totalParts = parts.filter(p => !!state.rose[p.id]).length;
 
   if (!totalParts) {
-    wrap.innerHTML = `<p class="hint" style="text-align:center;padding:40px 0">Nessuna rosa ancora salvata nella lega.</p>`;
+    wrap.innerHTML = `<div style="text-align:center;padding:40px 0;color:var(--text-2)">
+      <span class="material-symbols-outlined" style="font-size:32px;display:block;margin-bottom:8px;animation:spin 1.2s linear infinite">sync</span>
+      <p style="margin:0">Caricamento statistiche...</p>
+    </div>`;
+    subscribePlayerRose(currentLegaId);
     return;
   }
 
@@ -882,7 +889,7 @@ function buildGiornata() {
           <span class="ruolo-badge ruolo-${ruolo}" style="font-size:10px;padding:2px 6px">${ruolo}</span>
           <span style="margin-left:6px;font-weight:600">${RUOLI[ruolo]} · ${arr.length}</span></td></tr>`;
         const rows = arr.map(g => {
-          const entry  = globalState.voti[g.nazione]?.[gId]?.[g.nome];
+          const entry  = globalState.voti[g.nazione]?.[gId]?.[safeKey(g.nome)];
           const isCap  = cap === g.nome;
           const isSV   = entry?.sv;
           const v      = entry && !isSV ? parseFloat(entry.v)||0 : null;
@@ -1089,7 +1096,7 @@ function renderVotiTable() {
   }
 
   const rows = giocatori.map(g => {
-    const entry = savedVoti[g.nome] || {};
+    const entry = savedVoti[safeKey(g.nome)] || {};
     const isSV  = !!entry.sv;
     const v     = entry.v !== undefined ? entry.v : "";
     const flags = entry.flags || {};
@@ -1108,14 +1115,14 @@ function renderVotiTable() {
           const count = val || 0;
           const isActive = count > 0;
           // Show explicit counter with - / count / + buttons for multi flags
-          return `<span class="flag-multi-wrap ${f.cls}${isActive?" active":""}" data-flag="${f.key}" data-nome="${g.nome}">
-            <button class="flag-multi-dec" data-flag="${f.key}" data-nome="${g.nome}" title="Rimuovi ${f.label}" ${count===0?"disabled":""}>−</button>
+          return `<span class="flag-multi-wrap ${f.cls}${isActive?" active":""}" data-flag="${f.key}" data-nome="${safeKey(g.nome)}">
+            <button class="flag-multi-dec" data-flag="${f.key}" data-nome="${safeKey(g.nome)}" title="Rimuovi ${f.label}" ${count===0?"disabled":""}>−</button>
             <span class="flag-multi-label" title="${f.label}">${f.label.split(' ')[0]} <span class="flag-multi-count">${count}</span></span>
-            <button class="flag-multi-inc" data-flag="${f.key}" data-nome="${g.nome}" title="Aggiungi ${f.label}">+</button>
+            <button class="flag-multi-inc" data-flag="${f.key}" data-nome="${safeKey(g.nome)}" title="Aggiungi ${f.label}">+</button>
           </span>`;
         } else {
           const isActive = !!val;
-          return `<button class="flag-btn ${f.cls}${isActive?" active":""}" data-flag="${f.key}" data-multi="false" data-nome="${g.nome}" title="${f.label}">
+          return `<button class="flag-btn ${f.cls}${isActive?" active":""}" data-flag="${f.key}" data-multi="false" data-nome="${safeKey(g.nome)}" title="${f.label}">
             ${f.label}
           </button>`;
         }
@@ -1137,14 +1144,14 @@ function renderVotiTable() {
     }
 
     const vInput = isEdit
-      ? `<input type="number" class="inp-v" data-nome="${g.nome}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV?"disabled style='opacity:.4'":""}>`
+      ? `<input type="number" class="inp-v" data-nome="${safeKey(g.nome)}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV?"disabled style='opacity:.4'":""}>`
       : `<span style="font-weight:600">${isSV?"<em style='color:var(--text2)'>SV</em>":v!==""?parseFloat(v).toFixed(1):"–"}</span>`;
 
     const svBtn = isEdit
-      ? `<button class="sv-btn${isSV?" active":""}" data-nome="${g.nome}" title="Senza Voto">SV</button>`
+      ? `<button class="sv-btn${isSV?" active":""}" data-nome="${safeKey(g.nome)}" title="Senza Voto">SV</button>`
       : "";
 
-    return `<tr data-nome="${g.nome}" data-ruolo="${g.ruolo}"${isSV?' class="sv-row"':""}>
+    return `<tr data-nome="${safeKey(g.nome)}" data-ruolo="${g.ruolo}"${isSV?' class="sv-row"':""}>
       <td><span class="ruolo-badge ruolo-${g.ruolo}">${g.ruolo}</span></td>
       <td style="font-weight:600;font-size:14px">${g.nome}</td>
       <td class="center">${vInput}${svBtn}</td>
@@ -1778,7 +1785,27 @@ function renderGrafico() {
     return;
   }
 
-  const giornateIds = Object.keys(GIORNATE_FALLBACK).map(Number).sort((a,b)=>a-b);
+  const GIORNATE_KICKOFF = {
+    1: Date.parse("2026-06-11T19:00:00Z"),
+    2: Date.parse("2026-06-18T16:00:00Z"),
+    3: Date.parse("2026-06-24T19:00:00Z"),
+    4: Date.parse("2026-07-01T00:00:00Z"),
+    5: Date.parse("2026-07-04T00:00:00Z"),
+    6: Date.parse("2026-07-07T00:00:00Z"),
+    7: Date.parse("2026-07-11T00:00:00Z"),
+    8: Date.parse("2026-07-14T00:00:00Z"),
+  };
+  const now = Date.now();
+  const giornateIds = Object.keys(GIORNATE_FALLBACK)
+    .map(Number)
+    .sort((a,b)=>a-b)
+    .filter(id => now >= (GIORNATE_KICKOFF[id] || 0));
+
+  if (!giornateIds.length) {
+    wrap.innerHTML = `<div class="empty-state"><div class="icon">📈</div><p>Il torneo non è ancora iniziato.</p></div>`;
+    return;
+  }
+
   const labels = giornateIds.map(id => GIORNATE_FALLBACK[id]);
   const colors = ["#e8ff3a","#ff6b35","#2ecc71","#3498db","#9b59b6","#e74c3c","#f39c12","#1abc9c","#e91e8c","#00bcd4","#ff5722","#8bc34a"];
 
@@ -2071,6 +2098,10 @@ function subscribePlayerRose(legaId) {
     _playerRoseState = snap.val() || {};
     mergePlayerRoseIntoState();
     renderPage(currentPage());
+  }, err => {
+    console.warn("⚠️ subscribePlayerRose error:", err.code, "— retry in 5s");
+    _playerRoseUnsubscribe = null;
+    setTimeout(() => { if (currentLegaId === legaId) subscribePlayerRose(legaId); }, 5000);
   });
 }
 
@@ -3476,7 +3507,7 @@ function renderSuperVotiTable() {
     if (!globalState.voti[naz][gId][nome].flags) globalState.voti[naz][gId][nome].flags = {};
   }
   const rows = giocatori.map(g => {
-    const entry = savedVoti[g.nome] || {};
+    const entry = savedVoti[safeKey(g.nome)] || {};
     const isSV = !!entry.sv; const v = entry.v !== undefined ? entry.v : "";
     const flags = entry.flags || {}; const bns = calcFlagsBonus(flags, g.ruolo);
     const tot = isSV ? 0 : (parseFloat(v) || 0) + bns;
@@ -3484,10 +3515,10 @@ function renderSuperVotiTable() {
     const fd = getFlagsForRuolo(g.ruolo);
     const fh = fd.map(f => {
       const val = flags[f.key];
-      if (f.multi) { const cnt = val || 0; return `<span class="flag-multi-wrap ${f.cls}${cnt > 0 ? " active" : ""}" data-flag="${f.key}" data-nome="${g.nome}"><button class="flag-multi-dec" data-flag="${f.key}" data-nome="${g.nome}" ${cnt === 0 ? "disabled" : ""}>−</button><span class="flag-multi-label">${f.label.split(" ")[0]} <span class="flag-multi-count">${cnt}</span></span><button class="flag-multi-inc" data-flag="${f.key}" data-nome="${g.nome}">+</button></span>`; }
-      return `<button class="flag-btn ${f.cls}${val ? " active" : ""}" data-flag="${f.key}" data-multi="false" data-nome="${g.nome}">${f.label}</button>`;
+      if (f.multi) { const cnt = val || 0; return `<span class="flag-multi-wrap ${f.cls}${cnt > 0 ? " active" : ""}" data-flag="${f.key}" data-nome="${safeKey(g.nome)}"><button class="flag-multi-dec" data-flag="${f.key}" data-nome="${safeKey(g.nome)}" ${cnt === 0 ? "disabled" : ""}>−</button><span class="flag-multi-label">${f.label.split(" ")[0]} <span class="flag-multi-count">${cnt}</span></span><button class="flag-multi-inc" data-flag="${f.key}" data-nome="${safeKey(g.nome)}">+</button></span>`; }
+      return `<button class="flag-btn ${f.cls}${val ? " active" : ""}" data-flag="${f.key}" data-multi="false" data-nome="${safeKey(g.nome)}">${f.label}</button>`;
     }).join("");
-    return `<tr data-nome="${g.nome}" data-ruolo="${g.ruolo}"><td><span class="ruolo-badge ruolo-${g.ruolo}">${g.ruolo}</span></td><td style="font-weight:600">${fromSofa ? '<span title="Voto Sofascore" style="font-size:10px;margin-right:4px">🔴</span>' : ""}${g.nome}</td><td class="center"><input type="number" class="inp-v" data-nome="${g.nome}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV ? "disabled style='opacity:.4'" : ""}><button class="sv-btn${isSV ? " active" : ""}" data-nome="${g.nome}">SV</button></td><td><div class="flags-wrap">${fh}</div></td><td class="center"><span class="totale-voto-cell${tot < 0 ? " totale-voto-neg" : ""}" id="svtot_${safeId(g.nome)}">${isSV ? "SV" : v !== "" ? tot.toFixed(1) : "–"}</span></td><td class="center"><button class="btn-icon" data-svdel="${g.nome}" style="color:var(--orange)">✕</button></td></tr>`;
+    return `<tr data-nome="${safeKey(g.nome)}" data-ruolo="${g.ruolo}"><td><span class="ruolo-badge ruolo-${g.ruolo}">${g.ruolo}</span></td><td style="font-weight:600">${fromSofa ? '<span title="Voto Sofascore" style="font-size:10px;margin-right:4px">🔴</span>' : ""}${g.nome}</td><td class="center"><input type="number" class="inp-v" data-nome="${safeKey(g.nome)}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV ? "disabled style='opacity:.4'" : ""}><button class="sv-btn${isSV ? " active" : ""}" data-nome="${safeKey(g.nome)}">SV</button></td><td><div class="flags-wrap">${fh}</div></td><td class="center"><span class="totale-voto-cell${tot < 0 ? " totale-voto-neg" : ""}" id="svtot_${safeId(g.nome)}">${isSV ? "SV" : v !== "" ? tot.toFixed(1) : "–"}</span></td><td class="center"><button class="btn-icon" data-svdel="${safeKey(g.nome)}" style="color:var(--orange)">✕</button></td></tr>`;
   }).join("");
   wrap.innerHTML = `<table class="voti-table"><thead><tr><th>R.</th><th>Giocatore</th><th class="center">Voto</th><th>Bonus/Malus</th><th class="center">Tot</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
   function updTot(row) {

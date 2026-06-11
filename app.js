@@ -360,7 +360,7 @@ function renderWinnerBanner() {
     return `<div class="winner-podio-item${isWinner ? " winner-first" : ""}">
       <span class="winner-medal">${medals[i]}</span>
       <span class="winner-podio-name">${p.nome}</span>
-      <span class="winner-podio-pts">${p.punti.toFixed(2)} pt</span>
+      <span class="winner-podio-pts">${p.punti.toFixed(1)} pt</span>
     </div>`;
   }).join("");
 
@@ -374,7 +374,7 @@ function renderWinnerBanner() {
       <div class="winner-trophy">🏆</div>
       <h2 class="winner-title">${titolo}</h2>
       <p class="winner-subtitle">Vincitore di <strong>${legaNome}</strong> · FIFA World Cup 2026</p>
-      <div class="winner-score">${max.toFixed(2)} punti</div>
+      <div class="winner-score">${max.toFixed(1)} punti</div>
       <div class="winner-podio">${podioHtml}</div>
     </div>`;
 }
@@ -396,7 +396,7 @@ function calcFlagsBonus(flags, ruolo) {
   b -= (flags.aut || 0) * MALUS_AUT;
   if (flags.rig) b -= MALUS_RIG;
   b -= (flags.gs  || 0) * MALUS_GS;
-  return Math.round(b * 100) / 100;
+  return Math.round(b * 10) / 10;
 }
 
 function calcFlagsSeparati(flags, ruolo) {
@@ -413,8 +413,8 @@ function calcFlagsSeparati(flags, ruolo) {
   if (flags.rig) malus += MALUS_RIG;
   malus += (flags.gs  || 0) * MALUS_GS;
   return {
-    bonus: Math.round(bonus * 100) / 100,
-    malus: Math.round(malus * 100) / 100
+    bonus: Math.round(bonus * 10) / 10,
+    malus: Math.round(malus * 10) / 10
   };
 }
 
@@ -426,7 +426,7 @@ function calcVotoGiornata(sv_entry, ruolo, isCap) {
   const bns = calcFlagsBonus(sv_entry.flags || {}, ruolo);
   let tot = v + bns;
   if (isCap && ruolo !== "A" && v >= 7) tot += 2;
-  return Math.round(tot * 100) / 100;
+  return Math.round(tot * 10) / 10;
 }
 
 function safeKey(s) { return String(s).replace(/[.#$[\]]/g, "_"); }
@@ -445,7 +445,7 @@ function calcolaTotGiocatore(nomeGioc, ruolo, nazione, partId, soloGiornata) {
     const v = calcVotoGiornata(entry, ruolo, isCap);
     if (v !== null) tot += v;
   }
-  return Math.round(tot * 100) / 100;
+  return Math.round(tot * 10) / 10;
 }
 
 function calcolaPuntiGiornata(partId, gId) {
@@ -458,7 +458,7 @@ function calcolaPuntiGiornata(partId, gId) {
       tot += calcolaTotGiocatore(g.nome, ruolo, g.nazione, partId, gId);
     }
   }
-  return Math.round(tot * 100) / 100;
+  return Math.round(tot * 10) / 10;
 }
 
 function calcolaPuntiRosa(partId) {
@@ -477,11 +477,11 @@ function calcolaPuntiRosa(partId) {
     for (const [ruolo, arr] of Object.entries(rosa)) {
       for (const g of arr) tot += calcolaTotGiocatore(g.nome, ruolo, g.nazione, partId, null);
     }
-    return Math.round(tot * 100) / 100;
+    return Math.round(tot * 10) / 10;
   }
   let tot = 0;
   for (const gId of giornateConVoti) tot += calcolaPuntiGiornata(partId, gId);
-  return Math.round(tot * 100) / 100;
+  return Math.round(tot * 10) / 10;
 }
 
 // giornata has pending (some players in rosa have no voto yet)
@@ -533,8 +533,8 @@ function renderClassifica() {
     return `<tr class="${pos<=3?`rank-${pos}`:""} classifica-row-clickable" data-partid="${r.id}" title="Clicca per vedere la rosa">
       <td><span class="rank-num">${pos<=3?medals[i]:pos}</span></td>
       <td><span class="partecipante-name">${r.nome}</span>${pendingDot}</td>
-      <td><span class="punti-g">${r.gPts.toFixed(2)}</span></td>
-      <td><span class="punti-tot">${r.totPts.toFixed(2)}</span></td>
+      <td><span class="punti-g">${r.gPts.toFixed(1)}</span></td>
+      <td><span class="punti-tot">${r.totPts.toFixed(1)}</span></td>
     </tr>`;
   }).join("");
   // Click row → navigate to giornata and open accordion
@@ -751,7 +751,7 @@ function renderStats() {
                     <span class="stats-own-flag">${_ruoloIcon(g.ruolo)}</span>
                     <span class="stats-scorer-name">${g.nome}</span>
                     <span class="stats-scorer-naz">${g.nazione}</span>
-                    <span class="stats-scorer-pts">${g.pts.toFixed(2)}</span>
+                    <span class="stats-scorer-pts">${g.pts.toFixed(1)}</span>
                   </div>
                 `).join("")}
               </div>`
@@ -773,7 +773,7 @@ function renderStats() {
                     <span class="stats-scorer-name">${c.capNome}</span>
                     <span class="stats-scorer-sub">↳ ${c.partNome}</span>
                     <span class="stats-scorer-naz">${c.capNazione || ""}</span>
-                    <span class="stats-scorer-pts">${c.pts.toFixed(2)}</span>
+                    <span class="stats-scorer-pts">${c.pts.toFixed(1)}</span>
                   </div>
                 `).join("")}
               </div>`
@@ -844,7 +844,7 @@ function buildGiornata() {
     return `<div class="summary-chip${i===0?" top":""}" data-scroll="${item.p.id}">
       ${item.pending?'<span class="chip-elim" title="Voti mancanti">⚠</span>':""}
       <span class="summary-chip-name">${item.p.nome}</span>
-      <span class="summary-chip-pts">${item.pts.toFixed(2)}</span>
+      <span class="summary-chip-pts">${item.pts.toFixed(1)}</span>
     </div>`;
   }).join("");
   document.querySelectorAll(".summary-chip[data-scroll]").forEach(chip => {
@@ -896,17 +896,17 @@ function buildGiornata() {
           const { bonus, malus } = entry && !isSV ? calcFlagsSeparati(entry.flags||{}, ruolo) : { bonus:0, malus:0 };
           const capBonus = (isCap && ruolo!=="A" && v!==null && v>=7) ? 2 : 0;
           let totV = v !== null ? v + bonus - malus + capBonus : null;
-          if (totV !== null) totV = Math.round(totV * 100) / 100;
+          if (totV !== null) totV = Math.round(totV * 10) / 10;
           const negCls = totV!==null && totV<0 ? " tot-neg" : "";
           const pending = !entry;
 
           // Celle bonus e malus
           const bonusTot = bonus + capBonus;
           const bnsCell = bonusTot > 0
-            ? `<span class="bns-num">+${bonusTot.toFixed(2)}</span>`
+            ? `<span class="bns-num">+${bonusTot.toFixed(1)}</span>`
             : '<span class="voto-dash">–</span>';
           const mlsCell = malus > 0
-            ? `<span class="mls-num">-${malus.toFixed(2)}</span>`
+            ? `<span class="mls-num">-${malus.toFixed(1)}</span>`
             : '<span class="voto-dash">–</span>';
 
           // Nome con capitano e badge bonus cap
@@ -922,10 +922,10 @@ function buildGiornata() {
 
           return `<tr${isSV?' class="sv"':''}${elimNaz?' class="elim-row"':""}>
             <td class="left" style="font-size:12px;padding:10px 12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${elimStyle}">${g.nome}${capBadge}${elimBadge} <span style="font-size:10px;color:var(--text2);opacity:.8;margin-left:4px">${g.nazione}</span></td>
-            <td style="font-size:12px;text-align:center">${isSV?'<span class="sv-text" style="font-size:11px">SV</span>':v!==null?`<span class="voto-num">${v.toFixed(2)}</span>`:pending?'<span style="color:var(--orange);font-size:11px;font-weight:700">?</span>':'<span class="voto-dash">–</span>'}</td>
+            <td style="font-size:12px;text-align:center">${isSV?'<span class="sv-text" style="font-size:11px">SV</span>':v!==null?`<span class="voto-num">${v.toFixed(1)}</span>`:pending?'<span style="color:var(--orange);font-size:11px;font-weight:700">?</span>':'<span class="voto-dash">–</span>'}</td>
             <td style="font-size:12px;text-align:center">${v!==null ? mlsCell : '<span class="voto-dash">–</span>'}</td>
             <td style="font-size:12px;text-align:center">${v!==null ? bnsCell : '<span class="voto-dash">–</span>'}</td>
-            <td style="text-align:center;padding-right:12px">${totV!==null?`<span class="tot-num${negCls}" style="font-size:15px">${totV.toFixed(2)}</span>`:'<span class="voto-dash">–</span>'}</td>
+            <td style="text-align:center;padding-right:12px">${totV!==null?`<span class="tot-num${negCls}" style="font-size:15px">${totV.toFixed(1)}</span>`:'<span class="voto-dash">–</span>'}</td>
           </tr>`;
         }).join("");
         return sep + rows;
@@ -953,7 +953,7 @@ function buildGiornata() {
       <div class="acc-header" style="display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;transition:background .15s;" data-id="${p.id}">
         <span style="font-family:'Outfit',sans-serif;font-size:18px;color:${rankColor(i)};flex-shrink:0">${i<3?medals[i]:i+1}</span>
         <span style="font-family:'Outfit',sans-serif;font-size:16px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.nome}${lockIcon}${pendingWarn}</span>
-        <span style="font-family:'Outfit',sans-serif;font-size:20px;font-weight:700;color:var(--accent);flex-shrink:0">${item.pts.toFixed(2)}</span>
+        <span style="font-family:'Outfit',sans-serif;font-size:20px;font-weight:700;color:var(--accent);flex-shrink:0">${item.pts.toFixed(1)}</span>
         <span class="acc-chevron" style="font-size:12px;color:var(--text2);flex-shrink:0;transition:transform .25s">▼</span>
       </div>
       <div class="acc-body" style="display:none;border-top:1px solid var(--border)">${body}</div>
@@ -1145,7 +1145,7 @@ function renderVotiTable() {
 
     const vInput = isEdit
       ? `<input type="number" class="inp-v" data-nome="${safeKey(g.nome)}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV?"disabled style='opacity:.4'":""}>`
-      : `<span style="font-weight:600">${isSV?"<em style='color:var(--text2)'>SV</em>":v!==""?parseFloat(v).toFixed(2):"–"}</span>`;
+      : `<span style="font-weight:600">${isSV?"<em style='color:var(--text2)'>SV</em>":v!==""?parseFloat(v).toFixed(1):"–"}</span>`;
 
     const svBtn = isEdit
       ? `<button class="sv-btn${isSV?" active":""}" data-nome="${safeKey(g.nome)}" title="Senza Voto">SV</button>`
@@ -1156,7 +1156,7 @@ function renderVotiTable() {
       <td style="font-weight:600;font-size:14px">${g.nome}</td>
       <td class="center">${vInput}${svBtn}</td>
       <td><div class="flags-wrap">${flagsHtml}</div></td>
-      <td class="center"><span class="totale-voto-cell${totCls}" id="vtot_${safeId(g.nome)}">${isSV?"SV":v!==""?tot.toFixed(2):"–"}</span></td>
+      <td class="center"><span class="totale-voto-cell${totCls}" id="vtot_${safeId(g.nome)}">${isSV?"SV":v!==""?tot.toFixed(1):"–"}</span></td>
       ${isEdit?`<td class="center" style="display:flex;gap:4px;justify-content:center;align-items:center"><button class="btn-icon" data-delvoto="${g.nome}" title="Elimina voto" style="color:var(--orange)">✕</button><button class="btn-icon" data-rm="${g.nome}" title="Rimuovi giocatore">🗑</button></td>`:"<td></td>"}
     </tr>`;
   }).join("");
@@ -1264,7 +1264,7 @@ function renderVotiTable() {
     const flags = globalState.voti[naz]?.[gId]?.[nome]?.flags || {};
     const bns = calcFlagsBonus(flags, ruolo);
     const tot = v + bns;
-    el.textContent = inp?.value!=="" ? tot.toFixed(2) : "–";
+    el.textContent = inp?.value!=="" ? tot.toFixed(1) : "–";
     el.className = "totale-voto-cell" + (tot<0?" totale-voto-neg":"");
   }
 
@@ -1813,7 +1813,7 @@ function renderGrafico() {
     let cum = 0;
     const data = giornateIds.map(gId => {
       cum += calcolaPuntiGiornata(p.id, String(gId));
-      return parseFloat(cum.toFixed(2));
+      return parseFloat(cum.toFixed(1));
     });
     const color = colors[ci % colors.length];
     return {
@@ -3518,7 +3518,7 @@ function renderSuperVotiTable() {
       if (f.multi) { const cnt = val || 0; return `<span class="flag-multi-wrap ${f.cls}${cnt > 0 ? " active" : ""}" data-flag="${f.key}" data-nome="${safeKey(g.nome)}"><button class="flag-multi-dec" data-flag="${f.key}" data-nome="${safeKey(g.nome)}" ${cnt === 0 ? "disabled" : ""}>−</button><span class="flag-multi-label">${f.label.split(" ")[0]} <span class="flag-multi-count">${cnt}</span></span><button class="flag-multi-inc" data-flag="${f.key}" data-nome="${safeKey(g.nome)}">+</button></span>`; }
       return `<button class="flag-btn ${f.cls}${val ? " active" : ""}" data-flag="${f.key}" data-multi="false" data-nome="${safeKey(g.nome)}">${f.label}</button>`;
     }).join("");
-    return `<tr data-nome="${safeKey(g.nome)}" data-ruolo="${g.ruolo}"><td><span class="ruolo-badge ruolo-${g.ruolo}">${g.ruolo}</span></td><td style="font-weight:600">${fromSofa ? '<span title="Voto Sofascore" style="font-size:10px;margin-right:4px">🔴</span>' : ""}${g.nome}</td><td class="center"><input type="number" class="inp-v" data-nome="${safeKey(g.nome)}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV ? "disabled style='opacity:.4'" : ""}><button class="sv-btn${isSV ? " active" : ""}" data-nome="${safeKey(g.nome)}">SV</button></td><td><div class="flags-wrap">${fh}</div></td><td class="center"><span class="totale-voto-cell${tot < 0 ? " totale-voto-neg" : ""}" id="svtot_${safeId(g.nome)}">${isSV ? "SV" : v !== "" ? tot.toFixed(2) : "–"}</span></td><td class="center"><button class="btn-icon" data-svdel="${safeKey(g.nome)}" style="color:var(--orange)">✕</button></td></tr>`;
+    return `<tr data-nome="${safeKey(g.nome)}" data-ruolo="${g.ruolo}"><td><span class="ruolo-badge ruolo-${g.ruolo}">${g.ruolo}</span></td><td style="font-weight:600">${fromSofa ? '<span title="Voto Sofascore" style="font-size:10px;margin-right:4px">🔴</span>' : ""}${g.nome}</td><td class="center"><input type="number" class="inp-v" data-nome="${safeKey(g.nome)}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV ? "disabled style='opacity:.4'" : ""}><button class="sv-btn${isSV ? " active" : ""}" data-nome="${safeKey(g.nome)}">SV</button></td><td><div class="flags-wrap">${fh}</div></td><td class="center"><span class="totale-voto-cell${tot < 0 ? " totale-voto-neg" : ""}" id="svtot_${safeId(g.nome)}">${isSV ? "SV" : v !== "" ? tot.toFixed(1) : "–"}</span></td><td class="center"><button class="btn-icon" data-svdel="${safeKey(g.nome)}" style="color:var(--orange)">✕</button></td></tr>`;
   }).join("");
   wrap.innerHTML = `<table class="voti-table"><thead><tr><th>R.</th><th>Giocatore</th><th class="center">Voto</th><th>Bonus/Malus</th><th class="center">Tot</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
   function updTot(row) {
@@ -3529,7 +3529,7 @@ function renderSuperVotiTable() {
     if (isSV) { el.textContent = "SV"; el.className = "totale-voto-cell"; return; }
     const v = parseFloat(inp?.value) || 0, fl = globalState.voti[naz]?.[gId]?.[nome]?.flags || {};
     const bns = calcFlagsBonus(fl, ruolo), tot = v + bns;
-    el.textContent = inp?.value !== "" ? tot.toFixed(2) : "–";
+    el.textContent = inp?.value !== "" ? tot.toFixed(1) : "–";
     el.className = "totale-voto-cell" + (tot < 0 ? " totale-voto-neg" : "");
   }
   wrap.querySelectorAll(".inp-v").forEach(inp => inp.addEventListener("input", () => updTot(inp.closest("tr"))));

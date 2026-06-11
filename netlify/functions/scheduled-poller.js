@@ -179,6 +179,53 @@ function detectShootout(incidents) {
   return false;
 }
 
+// ── NAME NORMALISATION ─────────────────────────────────────
+// Rimuove accenti, punteggiatura e spazi per confronto fuzzy.
+// Es. "M. Barsham" → "mbarsham", "Barsham" → "barsham"
+function normalizeName(name) {
+  return String(name)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]/g, "")
+    .trim();
+}
+
+// Costruisce un indice { nazione: { normalizedName → dbName } } da giocatoriSquadra
+async function loadPlayerIndex(db) {
+  const snap = await db.ref("global/giocatoriSquadra").once("value");
+  const squadre = snap.val() || {};
+  const index = {};
+  for (const [nazione, players] of Object.entries(squadre)) {
+    index[nazione] = {};
+    const arr = Array.isArray(players) ? players : Object.values(players);
+    for (const p of arr) {
+      if (p?.nome) index[nazione][normalizeName(p.nome)] = p.nome;
+    }
+  }
+  return index;
+}
+
+// Risolve un nome SofaScore nel corrispondente nome nel nostro DB.
+// Strategia: 1) match esatto normalizzato  2) suffisso (es. "M. Barsham"→"Barsham")
+//            3) contenimento bidirezionale (es. "Kylian Mbappe"→"Mbappe")
+function resolvePlayerName(sofaName, nationIndex) {
+  if (!nationIndex) return sofaName;
+  const norm = normalizeName(sofaName);
+
+  if (nationIndex[norm]) return nationIndex[norm];
+
+  for (const [normDb, dbName] of Object.entries(nationIndex)) {
+    if (norm.endsWith(normDb) || normDb.endsWith(norm)) return dbName;
+  }
+
+  for (const [normDb, dbName] of Object.entries(nationIndex)) {
+    if (normDb.length >= 4 && (norm.includes(normDb) || normDb.includes(norm))) return dbName;
+  }
+
+  return sofaName; // nessun match: usa il nome SofaScore così com'è
+}
+
 function mapPosition(pos) {
   if (!pos) return "C";
   const p = pos.toUpperCase();
@@ -284,7 +331,7 @@ function extractFlags(stats, ruolo, goalsAgainst, goalsAgainstPenalty, cardInfo)
   return flags;
 }
 
-async function parseLineups(lineups, incidents, match) {
+async function parseLineups(lineups, incidents, match, playerIndex) {
   const result = {};
   const { cards, penaltyScored } = parseCardsFromIncidents(incidents);
 
@@ -316,21 +363,28 @@ async function parseLineups(lineups, incidents, match) {
     }
 
     for (const entry of players) {
-      const p      = entry.player;
-      const stats  = entry.statistics;
-      const ruolo  = mapPosition(entry.position || p.position);
-      const rating = stats?.rating ? Math.round(parseFloat(stats.rating) * 100) / 100 : null;
-      const sv     = entry.substitute === true && !(stats?.minutesPlayed > 0);
-      const flags  = extractFlags(stats, ruolo, goalsAgainst, penaltyAgainst, cards[p.name]);
+      const p            = entry.player;
+      const stats        = entry.statistics;
+      const ruolo        = mapPosition(entry.position || p.position);
+      const rating       = stats?.rating ? Math.round(parseFloat(stats.rating) * 100) / 100 : null;
+      const sv           = entry.substitute === true && !(stats?.minutesPlayed > 0);
+      const flags        = extractFlags(stats, ruolo, goalsAgainst, penaltyAgainst, cards[p.name]);
+      const resolvedName = resolvePlayerName(p.name, playerIndex?.[nazione]);
+
+      if (resolvedName !== p.name) {
+        console.log(`[poller] 🔤 nome risolto: "${p.name}" → "${resolvedName}"`);
+      } else if (!playerIndex?.[nazione]?.[normalizeName(p.name)]) {
+        console.log(`[poller] ⚠️ nome non trovato nel DB: "${p.name}" (${nazione})`);
+      }
 
       if (Object.keys(flags).length > 0) {
-        console.log(`[poller] flags ${p.name} (${ruolo}): ${JSON.stringify(flags)}`);
+        console.log(`[poller] flags ${resolvedName} (${ruolo}): ${JSON.stringify(flags)}`);
       }
 
       if (sv) {
-        result[nazione][p.name] = { sv: true, flags, source: "sofascore" };
+        result[nazione][resolvedName] = { sv: true, flags, source: "sofascore" };
       } else if (rating !== null) {
-        result[nazione][p.name] = { v: rating, sv: false, flags, source: "sofascore" };
+        result[nazione][resolvedName] = { v: rating, sv: false, flags, source: "sofascore" };
       }
     }
   }
@@ -378,6 +432,14 @@ exports.handler = async function () {
     return { statusCode: 500, body: "Errore Firebase" };
   }
 
+  // Indice nomi giocatori: usato per normalizzare i nomi SofaScore prima di scrivere su Firebase
+  let playerIndex = {};
+  try {
+    playerIndex = await loadPlayerIndex(db);
+  } catch (err) {
+    console.warn("[poller] Impossibile caricare playerIndex:", err.message);
+  }
+
   const results = [];
   for (const match of activeMatches) {
     // Salta se la partita è già stata congelata (rigori rilevati in precedenza)
@@ -409,7 +471,7 @@ exports.handler = async function () {
         continue;
       }
 
-      const voti = await parseLineups(lineups, incidents, match);
+      const voti = await parseLineups(lineups, incidents, match, playerIndex);
       await writeVoti(db, match.giornata, voti);
       const nHome = Object.keys(voti[match.home] || {}).length;
       const nAway = Object.keys(voti[match.away] || {}).length;

@@ -180,15 +180,23 @@ function detectShootout(incidents) {
 }
 
 // ── NAME NORMALISATION ─────────────────────────────────────
-// Rimuove accenti, punteggiatura e spazi per confronto fuzzy.
-// Es. "M. Barsham" → "mbarsham", "Barsham" → "barsham"
+// Normalizza rimuovendo accenti e punteggiatura ma mantenendo gli spazi.
+// Es. "A. González" → "a gonzalez",  "Armando González" → "armando gonzalez"
 function normalizeName(name) {
   return String(name)
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]/g, "")
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
+}
+
+// Ritorna l'ultima parola significativa (>1 char) come proxy del cognome.
+// "a gonzalez" → "gonzalez",  "armando gonzalez" → "gonzalez",  "chavez" → "chavez"
+function lastName(normalized) {
+  const words = normalized.split(" ").filter(w => w.length > 1);
+  return words[words.length - 1] || normalized;
 }
 
 // Costruisce un indice { nazione: { normalizedName → dbName } } da giocatoriSquadra
@@ -207,20 +215,28 @@ async function loadPlayerIndex(db) {
 }
 
 // Risolve un nome SofaScore nel corrispondente nome nel nostro DB.
-// Strategia: 1) match esatto normalizzato  2) suffisso (es. "M. Barsham"→"Barsham")
-//            3) contenimento bidirezionale (es. "Kylian Mbappe"→"Mbappe")
+// Strategia:
+//   1) Match esatto normalizzato ("barsham" === "barsham")
+//   2) Match su cognome — ultima parola significativa ("armando gonzalez" → "gonzalez" === "gonzalez" da "a gonzalez")
+//   3) Contenimento senza spazi come fallback ("mbarsham" ⊂ "mbarsham")
 function resolvePlayerName(sofaName, nationIndex) {
   if (!nationIndex) return sofaName;
-  const norm = normalizeName(sofaName);
+  const norm     = normalizeName(sofaName);
+  const sofaLast = lastName(norm);
 
+  // 1) Exact match
   if (nationIndex[norm]) return nationIndex[norm];
 
+  // 2) Last-name match (handles "A. Gonzalez" ↔ "Armando González")
   for (const [normDb, dbName] of Object.entries(nationIndex)) {
-    if (norm.endsWith(normDb) || normDb.endsWith(norm)) return dbName;
+    if (lastName(normDb) === sofaLast && sofaLast.length >= 4) return dbName;
   }
 
+  // 3) Containment fallback (strips spaces for substring check)
+  const normFlat = norm.replace(/ /g, "");
   for (const [normDb, dbName] of Object.entries(nationIndex)) {
-    if (normDb.length >= 4 && (norm.includes(normDb) || normDb.includes(norm))) return dbName;
+    const dbFlat = normDb.replace(/ /g, "");
+    if (dbFlat.length >= 4 && (normFlat.includes(dbFlat) || dbFlat.includes(normFlat))) return dbName;
   }
 
   return sofaName; // nessun match: usa il nome SofaScore così com'è

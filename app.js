@@ -663,10 +663,11 @@ function renderStats() {
       .sort((a, b) => b.pts - a.pts)
       .slice(0, 8);
 
-    // Rendimento capitani: punteggio con bonus capitano (via partId)
-    topCapScorers = parts
+    // Rendimento capitani: deduplicati per nome, punteggio con bonus capitano
+    const _capMap = {};
+    parts
       .filter(p => p.capitanoGiocatore && state.rose[p.id])
-      .map(p => {
+      .forEach(p => {
         const capNome = p.capitanoGiocatore;
         let capRuolo = null, capNazione = null;
         for (const [ruolo, arr] of Object.entries(state.rose[p.id] || {})) {
@@ -674,9 +675,11 @@ function renderStats() {
           if (found) { capRuolo = ruolo; capNazione = found.nazione; break; }
         }
         const pts = capRuolo ? calcolaTotGiocatore(capNome, capRuolo, capNazione, p.id, null) : 0;
-        return { partNome: p.nome, capNome, capNazione, capRuolo, pts };
-      })
-      .sort((a, b) => b.pts - a.pts);
+        if (!_capMap[capNome]) _capMap[capNome] = { capNome, capNazione, capRuolo, pts, count: 0 };
+        _capMap[capNome].count++;
+        if (pts > _capMap[capNome].pts) _capMap[capNome].pts = pts;
+      });
+    topCapScorers = Object.values(_capMap).sort((a, b) => b.pts - a.pts);
   }
 
   // ── HTML ─────────────────────────────────────────────────────
@@ -771,7 +774,7 @@ function renderStats() {
                     <span class="stats-rank-num">${i + 1}</span>
                     <span class="stats-own-flag">${_ruoloIcon(c.capRuolo)}</span>
                     <span class="stats-scorer-name">${c.capNome}</span>
-                    <span class="stats-scorer-sub">↳ ${c.partNome}</span>
+                    ${c.count > 1 ? `<span class="stats-scorer-sub">×${c.count}</span>` : `<span class="stats-scorer-sub"></span>`}
                     <span class="stats-scorer-naz">${c.capNazione || ""}</span>
                     <span class="stats-scorer-pts">${c.pts.toFixed(1)}</span>
                   </div>

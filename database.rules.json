@@ -46,13 +46,12 @@
           }
         },
 
-        // playerRose: prima della deadline ogni utente legge solo la propria rosa.
-        // Dopo la deadline (2026-06-11T19:00:00Z = 1781204400000ms) tutti i membri
-        // autenticati possono leggere tutto (serve a classifica e calcolo punteggi).
-        // L'adminUid della lega può sempre leggere tutto.
+        // playerRose: lettura aperta a tutti i membri autenticati (serve a classifica
+        // e calcolo punteggi). La privacy pre-deadline è gestita client-side con
+        // isDeadlinePassata(). Ogni utente può scrivere solo il proprio nodo.
         "playerRose": {
+          ".read": "auth != null",
           "$uid": {
-            ".read": "auth != null && (auth.uid === $uid || now >= 1781204400000 || root.child('leghe').child($legaId).child('meta').child('adminUid').val() === auth.uid)",
             ".write": "auth != null && auth.uid === $uid"
           }
         },

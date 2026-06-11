@@ -214,32 +214,43 @@ async function loadPlayerIndex(db) {
   return index;
 }
 
+// Carica la mappa manuale: { nazione: { nomeSofaScore → nomeDB } }
+// Editabile dal superadmin su Firebase: global/playerAliases/{nazione}/{nomeSofaScore}
+async function loadPlayerAliases(db) {
+  const snap = await db.ref("global/playerAliases").once("value");
+  return snap.val() || {};
+}
+
 // Risolve un nome SofaScore nel corrispondente nome nel nostro DB.
-// Strategia:
-//   1) Match esatto normalizzato ("barsham" === "barsham")
-//   2) Match su cognome — ultima parola significativa ("armando gonzalez" → "gonzalez" === "gonzalez" da "a gonzalez")
-//   3) Contenimento senza spazi come fallback ("mbarsham" ⊂ "mbarsham")
-function resolvePlayerName(sofaName, nationIndex) {
+// Strategia (in ordine di priorità):
+//   0) Alias manuale in Firebase (global/playerAliases) — priorità assoluta
+//   1) Match esatto normalizzato
+//   2) Match su cognome — ultima parola significativa (gestisce "A. Gonzalez" ↔ "Armando González")
+//   3) Contenimento senza spazi come fallback
+function resolvePlayerName(sofaName, nationIndex, nationAliases) {
+  // 0) Alias manuale (esatto, case-sensitive come scritto dal superadmin)
+  if (nationAliases?.[sofaName]) return nationAliases[sofaName];
+
   if (!nationIndex) return sofaName;
   const norm     = normalizeName(sofaName);
   const sofaLast = lastName(norm);
 
-  // 1) Exact match
+  // 1) Exact normalized match
   if (nationIndex[norm]) return nationIndex[norm];
 
-  // 2) Last-name match (handles "A. Gonzalez" ↔ "Armando González")
+  // 2) Last-name match
   for (const [normDb, dbName] of Object.entries(nationIndex)) {
     if (lastName(normDb) === sofaLast && sofaLast.length >= 4) return dbName;
   }
 
-  // 3) Containment fallback (strips spaces for substring check)
+  // 3) Containment fallback
   const normFlat = norm.replace(/ /g, "");
   for (const [normDb, dbName] of Object.entries(nationIndex)) {
     const dbFlat = normDb.replace(/ /g, "");
     if (dbFlat.length >= 4 && (normFlat.includes(dbFlat) || dbFlat.includes(normFlat))) return dbName;
   }
 
-  return sofaName; // nessun match: usa il nome SofaScore così com'è
+  return sofaName;
 }
 
 function mapPosition(pos) {
@@ -347,7 +358,7 @@ function extractFlags(stats, ruolo, goalsAgainst, goalsAgainstPenalty, cardInfo)
   return flags;
 }
 
-async function parseLineups(lineups, incidents, match, playerIndex) {
+async function parseLineups(lineups, incidents, match, playerIndex, playerAliases) {
   const result = {};
   const { cards, penaltyScored } = parseCardsFromIncidents(incidents);
 
@@ -385,7 +396,7 @@ async function parseLineups(lineups, incidents, match, playerIndex) {
       const rating       = stats?.rating ? Math.round(parseFloat(stats.rating) * 100) / 100 : null;
       const sv           = entry.substitute === true && !(stats?.minutesPlayed > 0);
       const flags        = extractFlags(stats, ruolo, goalsAgainst, penaltyAgainst, cards[p.name]);
-      const resolvedName = resolvePlayerName(p.name, playerIndex?.[nazione]);
+      const resolvedName = resolvePlayerName(p.name, playerIndex?.[nazione], playerAliases?.[nazione]);
 
       if (resolvedName !== p.name) {
         console.log(`[poller] 🔤 nome risolto: "${p.name}" → "${resolvedName}"`);
@@ -448,12 +459,12 @@ exports.handler = async function () {
     return { statusCode: 500, body: "Errore Firebase" };
   }
 
-  // Indice nomi giocatori: usato per normalizzare i nomi SofaScore prima di scrivere su Firebase
-  let playerIndex = {};
+  // Indice nomi + alias manuali: usati per normalizzare i nomi SofaScore
+  let playerIndex = {}, playerAliases = {};
   try {
-    playerIndex = await loadPlayerIndex(db);
+    [playerIndex, playerAliases] = await Promise.all([loadPlayerIndex(db), loadPlayerAliases(db)]);
   } catch (err) {
-    console.warn("[poller] Impossibile caricare playerIndex:", err.message);
+    console.warn("[poller] Impossibile caricare playerIndex/aliases:", err.message);
   }
 
   const results = [];
@@ -487,7 +498,7 @@ exports.handler = async function () {
         continue;
       }
 
-      const voti = await parseLineups(lineups, incidents, match, playerIndex);
+      const voti = await parseLineups(lineups, incidents, match, playerIndex, playerAliases);
       await writeVoti(db, match.giornata, voti);
       const nHome = Object.keys(voti[match.home] || {}).length;
       const nAway = Object.keys(voti[match.away] || {}).length;

@@ -306,10 +306,6 @@ document.getElementById("drawerClose")?.addEventListener("click", closeMainDrawe
 document.getElementById("drawerOverlay")?.addEventListener("click", closeMainDrawer);
 
 function renderPage(p){
-  // Mostra il tab Statistiche solo dopo la deadline
-  document.querySelectorAll('[data-page="stats"]').forEach(btn => {
-    btn.style.display = isDeadlinePassata() ? "" : "none";
-  });
   if(p==="home")     { renderAnnounceBanner(); renderWinnerBanner(); }
   if(p==="classifica")renderClassifica();
   if(p==="stats")    renderStats();

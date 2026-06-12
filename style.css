@@ -1591,19 +1591,27 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 }
 .my-rosa-players { display: flex; flex-wrap: wrap; gap: 6px; }
 .my-rosa-player {
+  display: inline-flex; align-items: center; gap: 4px;
   background: rgba(255,255,255,.05); border: 1px solid var(--border);
   border-radius: 6px; padding: 5px 10px; font-size: 13px; font-weight: 500; color: var(--text);
 }
 .my-rosa-player.my-rosa-cap { border-color: var(--gold); color: var(--gold); }
-.my-rosa-naz { font-size: 11px; color: var(--text3); margin-left: 4px; }
+.my-rosa-nome { white-space: nowrap; }
+.my-rosa-naz { font-size: 11px; color: var(--text3); }
+.my-rosa-naz::before { content: '·'; margin: 0 2px 0 1px; color: var(--text3); }
+@media (max-width: 900px) {
+  .sost-self-wrap { padding: 16px 14px; }
+}
 @media (max-width: 600px) {
   .my-rosa-section { padding: 12px 10px; }
   .my-rosa-players { flex-direction: column; gap: 3px; }
   .my-rosa-player {
     display: flex; justify-content: space-between; align-items: center;
-    border-radius: 6px; padding: 7px 10px;
+    border-radius: 6px; padding: 8px 10px; width: 100%; box-sizing: border-box;
   }
-  .my-rosa-naz { margin-left: 0; font-size: 10px; }
+  .my-rosa-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .my-rosa-naz { font-size: 11px; text-align: right; flex-shrink: 0; }
+  .my-rosa-naz::before { display: none; }
 }
 
 /* ── BANNER VINCITORE ─────────────────────────────────────── */

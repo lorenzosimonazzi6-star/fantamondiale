@@ -226,7 +226,8 @@ async function loadPlayerAliases(db) {
 //   0) Alias manuale in Firebase (global/playerAliases) — priorità assoluta
 //   1) Match esatto normalizzato
 //   2) Match su cognome — ultima parola significativa (gestisce "A. Gonzalez" ↔ "Armando González")
-//   3) Contenimento senza spazi come fallback
+//   3) Word-set match — stesse parole in ordine diverso (gestisce "Son Heung-min" ↔ "Heung-min Son")
+//   4) Contenimento senza spazi come fallback
 function resolvePlayerName(sofaName, nationIndex, nationAliases) {
   // 0) Alias manuale (esatto, case-sensitive come scritto dal superadmin)
   if (nationAliases?.[sofaName]) return nationAliases[sofaName];
@@ -234,16 +235,26 @@ function resolvePlayerName(sofaName, nationIndex, nationAliases) {
   if (!nationIndex) return sofaName;
   const norm     = normalizeName(sofaName);
   const sofaLast = lastName(norm);
+  const sofaWords = norm.split(" ").filter(w => w.length > 1);
 
   // 1) Exact normalized match
   if (nationIndex[norm]) return nationIndex[norm];
 
-  // 2) Last-name match
+  // 2) Last-name match (gestisce "A. Gonzalez" ↔ "Armando González")
   for (const [normDb, dbName] of Object.entries(nationIndex)) {
     if (lastName(normDb) === sofaLast && sofaLast.length >= 4) return dbName;
   }
 
-  // 3) Containment fallback
+  // 3) Word-set match (gestisce nomi con ordine invertito, es. "Son Heung-min" ↔ "Heung-min Son")
+  if (sofaWords.length >= 2) {
+    const sofaSet = new Set(sofaWords);
+    for (const [normDb, dbName] of Object.entries(nationIndex)) {
+      const dbWords = normDb.split(" ").filter(w => w.length > 1);
+      if (dbWords.length === sofaWords.length && dbWords.every(w => sofaSet.has(w))) return dbName;
+    }
+  }
+
+  // 4) Containment fallback
   const normFlat = norm.replace(/ /g, "");
   for (const [normDb, dbName] of Object.entries(nationIndex)) {
     const dbFlat = normDb.replace(/ /g, "");

@@ -4491,7 +4491,7 @@ function renderSostSelfService() {
         <div class="my-rosa-ruolo-label">${_ruoloIcon(r)} ${_ruoloLabel(r)}</div>
         <div class="my-rosa-players">
           ${players.map(g => `<span class="my-rosa-player${g.nome === capitano ? ' my-rosa-cap' : ''}">
-            ${g.nome === capitano ? '⭐ ' : ''}${g.nome}<span class="my-rosa-naz">${g.nazione}</span>
+            ${g.nome === capitano ? '⭐ ' : ''}${g.nome} <span class="my-rosa-naz">· ${g.nazione}</span>
           </span>`).join('')}
         </div>
       </div>`;

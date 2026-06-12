@@ -434,7 +434,7 @@ select {
   transition: var(--trans);
 }
 select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
-option { background: #2a1152; color: #f8f9fc; }
+option { background: #e8dff5; color: #1a0a2e; }
 label { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 6px; }
 input[type="number"], input[type="text"], input[type="password"], input[type="email"] {
   background: var(--bg3);

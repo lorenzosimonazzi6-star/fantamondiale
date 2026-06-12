@@ -4585,12 +4585,16 @@ function renderSostSelfService() {
   }
 
   wrap.innerHTML = `
-    <div class="sost-self-wrap">
-      ${rosaHtml}
-      ${headerHtml}
-      ${finestraHtml}
-      ${historyHtml ? `<div class="sost-history">${historyHtml}</div>` : ''}
-      ${formHtml}
+    <div class="sost-split-layout">
+      <div class="sost-split-rosa">${rosaHtml}</div>
+      <div class="sost-split-sost">
+        <div class="sost-self-wrap">
+          ${headerHtml}
+          ${finestraHtml}
+          ${historyHtml ? `<div class="sost-history">${historyHtml}</div>` : ''}
+          ${formHtml}
+        </div>
+      </div>
     </div>`;
 
   // Popola select "Esci" al cambio ruolo, e bind eventi form

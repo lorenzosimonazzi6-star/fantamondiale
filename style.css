@@ -1561,10 +1561,22 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
   .sost-select { width: 100%; }
 }
 
+/* ── SPLIT LAYOUT rosa + sostituzioni ── */
+.sost-split-layout {
+  display: flex; gap: 20px; align-items: flex-start; margin-top: 16px;
+}
+.sost-split-rosa { flex: 0 0 320px; position: sticky; top: 80px; }
+.sost-split-sost { flex: 1; min-width: 0; }
+.sost-split-sost .sost-self-wrap { margin-top: 0; }
+@media (max-width: 900px) {
+  .sost-split-layout { flex-direction: column; }
+  .sost-split-rosa { flex: unset; width: 100%; position: static; }
+}
+
 /* ── LA MIA ROSA (vista squadra registrata) ── */
 .my-rosa-section {
   background: var(--bg2); border: 1px solid var(--border);
-  border-radius: var(--radius-sm); padding: 16px; margin-bottom: 24px;
+  border-radius: var(--radius-sm); padding: 16px; margin-bottom: 0;
 }
 .my-rosa-header {
   display: flex; align-items: center; justify-content: space-between;
@@ -1584,6 +1596,15 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 }
 .my-rosa-player.my-rosa-cap { border-color: var(--gold); color: var(--gold); }
 .my-rosa-naz { font-size: 11px; color: var(--text3); margin-left: 4px; }
+@media (max-width: 600px) {
+  .my-rosa-section { padding: 12px 10px; }
+  .my-rosa-players { flex-direction: column; gap: 3px; }
+  .my-rosa-player {
+    display: flex; justify-content: space-between; align-items: center;
+    border-radius: 6px; padding: 7px 10px;
+  }
+  .my-rosa-naz { margin-left: 0; font-size: 10px; }
+}
 
 /* ── BANNER VINCITORE ─────────────────────────────────────── */
 @keyframes trophyPulse {

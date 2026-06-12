@@ -16,7 +16,7 @@ function getFirebase() {
       databaseURL: process.env.FIREBASE_DATABASE_URL,
     }, "migrate-rose");
   }
-  return admin.database();
+  return admin.database(firebaseApp);
 }
 
 function normalizeName(s) {

@@ -106,7 +106,7 @@ const MATCHES = {
 
 // Fasi eliminatorie hanno supplementari possibili → finestra più lunga
 const GIORNATE_ELIMINATORIE = new Set(["4","5","6","7","8"]);
-const FINESTRA_GIRONI_MS    = 120 * 60 * 1000; // 120 min
+const FINESTRA_GIRONI_MS    = 135 * 60 * 1000; // 135 min (2h15m)
 const FINESTRA_ELIM_MS      = 150 * 60 * 1000; // 150 min (2h30m — copre ET, si ferma prima dei rigori)
 const POLLING_INTERVAL_MS   =   5 * 60 * 1000; // polling ogni 5 min
 

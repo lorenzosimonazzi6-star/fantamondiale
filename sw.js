@@ -26,10 +26,11 @@ const PRECACHE_ASSETS = [
 
 // ── Install: pre-cacha asset statici ──────────────────────
 self.addEventListener("install", event => {
+  // cache:'no-cache' bypassa l'HTTP cache: garantisce file aggiornati
+  const requests = PRECACHE_ASSETS.map(url => new Request(url, { cache: "no-cache" }));
   event.waitUntil(
-    caches.open(CACHE_STATIC).then(cache => cache.addAll(PRECACHE_ASSETS))
+    caches.open(CACHE_STATIC).then(cache => cache.addAll(requests))
   );
-  // Attiva subito senza aspettare che le tab esistenti si chiudano
   self.skipWaiting();
 });
 

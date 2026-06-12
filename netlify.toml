@@ -20,7 +20,7 @@
 [[headers]]
   for = "/style.css"
   [headers.values]
-    Cache-Control = "public, max-age=604800, stale-while-revalidate=86400"
+    Cache-Control = "public, max-age=604800"
 
 [[headers]]
   for = "/logo.png"
@@ -30,7 +30,7 @@
 [[headers]]
   for = "/app.js"
   [headers.values]
-    Cache-Control = "public, max-age=3600, stale-while-revalidate=86400"
+    Cache-Control = "public, max-age=3600"
 
 [[headers]]
   for = "/i18n.js"

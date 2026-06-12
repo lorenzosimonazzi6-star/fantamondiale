@@ -573,17 +573,6 @@ function renderStats() {
   const wrap = document.getElementById("stats-content");
   if (!wrap) return;
 
-  // Tab visibile solo dopo la deadline di creazione squadre
-  if (!isDeadlinePassata()) {
-    wrap.innerHTML = `
-      <div class="stats-locked">
-        <span class="stats-locked-icon">📊</span>
-        <p class="stats-locked-title">Statistiche disponibili dopo la deadline</p>
-        <p class="stats-locked-sub">Le rose sono ancora in fase di creazione.<br>Le statistiche si sbloccano l'<strong>11 giugno 2026 alle 21:00</strong>.</p>
-      </div>`;
-    return;
-  }
-
   if (!currentLegaId) {
     wrap.innerHTML = `<p class="hint" style="text-align:center;padding:40px 0">Entra in una lega per vedere le statistiche.</p>`;
     return;

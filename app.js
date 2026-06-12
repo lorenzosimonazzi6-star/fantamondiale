@@ -3156,6 +3156,12 @@ function renderSuperadminPage() {
         <div id="superEliminateGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:12px"></div>
         <button class="btn-primary" id="btnSuperSalvaEliminate" style="margin-top:16px">💾 Salva Eliminazioni</button>
       </div>
+      <div class="admin-card" style="grid-column:1/-1">
+        <h3>🔄 Migrazione Nomi Rose</h3>
+        <p class="hint">Allinea i nomi dei giocatori in tutte le rose al database giocatori aggiornato. Usa questa funzione dopo aver ricaricato il CSV con i nomi corretti.</p>
+        <button class="btn-primary" id="btnMigraNomiRose">🔄 Migra nomi rose</button>
+        <p id="migraNomiRoseResult" style="margin-top:10px;font-size:13px"></p>
+      </div>
     </div>`;
 
   document.getElementById("superGiornata").value = globalState.giornataCorrente || "1";
@@ -3234,6 +3240,8 @@ function renderSuperadminPage() {
       toast(`✓ ${globalState.nazionaliEliminate.length} nazionali segnate come eliminate`);
     });
   }
+
+  document.getElementById("btnMigraNomiRose")?.addEventListener("click", migraNomiRose);
 
   // ── LIVE PARTITE ─────────────────────────────────────────────
   renderSuperMatchList(globalState.giornataCorrente || "1");
@@ -3478,6 +3486,108 @@ async function importFromSofascore(eventId, home, away, gId, btnEl) {
   } finally {
     btnEl.disabled = false;
     btnEl.textContent = origText;
+  }
+}
+
+async function migraNomiRose() {
+  const btn = document.getElementById("btnMigraNomiRose");
+  const resultEl = document.getElementById("migraNomiRoseResult");
+  if (!window._fbReady || !window._db) { toast("Firebase non disponibile", true); return; }
+  if (!confirm("Migrare i nomi nelle rose di tutte le leghe?\nL'operazione è reversibile solo manualmente.")) return;
+
+  btn.disabled = true;
+  btn.textContent = "⏳ Migrazione in corso...";
+  if (resultEl) resultEl.textContent = "";
+
+  function _norm(s) {
+    return String(s).toLowerCase()
+      .normalize("NFD").replace(/[̀-ͯ]/g, "")
+      .replace(/[-']/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function _lastName(n) { const p = n.split(" "); return p[p.length - 1]; }
+
+  const gs = globalState.giocatoriSquadra || {};
+  const nazIndex = {};
+  for (const [naz, players] of Object.entries(gs)) {
+    nazIndex[naz] = {};
+    for (const g of players) nazIndex[naz][_norm(g.nome)] = g.nome;
+  }
+
+  function resolveForMigration(oldName, naz) {
+    const idx = nazIndex[naz];
+    if (!idx) return oldName;
+    const norm = _norm(oldName);
+    const last = _lastName(norm);
+    const words = norm.split(" ").filter(w => w.length > 1);
+    if (idx[norm]) return idx[norm];
+    for (const [nd, dn] of Object.entries(idx)) { if (_lastName(nd) === last && last.length >= 4) return dn; }
+    if (words.length >= 2) {
+      const ws = new Set(words);
+      for (const [nd, dn] of Object.entries(idx)) {
+        const dw = nd.split(" ").filter(w => w.length > 1);
+        if (dw.length === words.length && dw.every(w => ws.has(w))) return dn;
+      }
+    }
+    const flat = norm.replace(/ /g, "");
+    for (const [nd, dn] of Object.entries(idx)) {
+      const df = nd.replace(/ /g, "");
+      if (df.length >= 4 && (flat.includes(df) || df.includes(flat))) return dn;
+    }
+    return oldName;
+  }
+
+  try {
+    const legheData = await new Promise(resolve => {
+      window._onVal(window._ref(window._db, "leghe"), snap => resolve(snap.val() || {}), { onlyOnce: true });
+    });
+
+    let totalChecked = 0, totalUpdated = 0;
+
+    for (const [legaId, legaData] of Object.entries(legheData)) {
+      const playerRose = legaData?.playerRose || {};
+      for (const [uid, roseData] of Object.entries(playerRose)) {
+        if (!roseData?.rosa) continue;
+        let changed = false;
+        const newRosa = {};
+        for (const [ruolo, players] of Object.entries(roseData.rosa)) {
+          if (!Array.isArray(players)) { newRosa[ruolo] = players; continue; }
+          newRosa[ruolo] = players.map(g => {
+            totalChecked++;
+            const newNome = resolveForMigration(g.nome, g.nazione);
+            if (newNome !== g.nome) { changed = true; totalUpdated++; return { ...g, nome: newNome }; }
+            return g;
+          });
+        }
+        let newCapitano = roseData.capitano ?? null;
+        if (roseData.capitano) {
+          outer: for (const players of Object.values(roseData.rosa)) {
+            if (!Array.isArray(players)) continue;
+            for (const g of players) {
+              if (g.nome === roseData.capitano) {
+                const nc = resolveForMigration(roseData.capitano, g.nazione);
+                if (nc !== roseData.capitano) { newCapitano = nc; changed = true; }
+                break outer;
+              }
+            }
+          }
+        }
+        if (changed) {
+          await window._set(window._ref(window._db, `leghe/${legaId}/playerRose/${uid}`),
+            { ...roseData, rosa: newRosa, capitano: newCapitano, updatedAt: Date.now() });
+        }
+      }
+    }
+
+    const msg = `✅ ${totalUpdated} nomi aggiornati su ${totalChecked} giocatori controllati.`;
+    toast(msg);
+    if (resultEl) resultEl.textContent = msg;
+  } catch (err) {
+    console.error("migraNomiRose:", err);
+    toast("Errore migrazione: " + err.message, true);
+    if (resultEl) resultEl.textContent = "❌ Errore: " + err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🔄 Migra nomi rose";
   }
 }
 

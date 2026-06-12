@@ -428,7 +428,7 @@ function calcVotoGiornata(sv_entry, ruolo, isCap) {
 function safeKey(s) { return String(s).replace(/[.#$[\]]/g, "_"); }
 
 function calcolaTotGiocatore(nomeGioc, ruolo, nazione, partId, soloGiornata) {
-  const votiNaz = globalState.voti[nazione] || {};
+  const votiNaz = globalState.voti[normalizeNazione(nazione || "")] || {};
   let tot = 0;
   const gMap = soloGiornata
     ? (votiNaz[soloGiornata] ? {[soloGiornata]: votiNaz[soloGiornata]} : {})
@@ -606,8 +606,9 @@ function renderStats() {
       if (!Array.isArray(arr)) continue;
       for (const g of arr) {
         if (!g?.nome) continue;
-        const key = g.nome + "||" + (g.nazione || "");
-        if (!ownership[key]) ownership[key] = { nome: g.nome, ruolo, nazione: g.nazione || "", count: 0, owners: [] };
+        const naz = normalizeNazione(g.nazione || "");
+        const key = g.nome + "||" + naz;
+        if (!ownership[key]) ownership[key] = { nome: g.nome, ruolo, nazione: naz, count: 0, owners: [] };
         ownership[key].count++;
         ownership[key].owners.push(p.nome);
       }
@@ -634,7 +635,7 @@ function renderStats() {
       if (!Array.isArray(arr)) continue;
       for (const g of arr) {
         if (!g?.nome) continue;
-        const naz = g.nazione || "";
+        const naz = normalizeNazione(g.nazione || "");
         if (!nazioneScelte[naz]) nazioneScelte[naz] = {};
         nazioneScelte[naz][g.nome] = (nazioneScelte[naz][g.nome] || 0) + 1;
       }

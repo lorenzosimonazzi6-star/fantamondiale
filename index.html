@@ -283,6 +283,9 @@
     <div id="legaInfoBanner" class="lega-info-bar" style="display:none;align-items:center;gap:8px;flex-wrap:wrap"></div>
 
     <div id="syncBar" class="sync-bar" style="display:none"></div>
+    <div id="swUpdateBar" style="display:none;position:fixed;top:70px;left:0;right:0;z-index:500;background:var(--accent);color:#000;font-size:14px;font-weight:600;text-align:center;padding:10px 16px;box-shadow:0 4px 12px rgba(0,0,0,.4)">
+      🔄 Nuova versione disponibile — <button onclick="window._swUpdate()" style="margin-left:8px;background:#000;color:var(--accent);border:none;border-radius:6px;padding:4px 14px;font-weight:700;cursor:pointer;font-size:13px">Aggiorna ora</button>
+    </div>
 
     <main class="main">
       <section id="page-superadmin" class="page"><div id="superadminContent"></div></section>
@@ -865,7 +868,19 @@
   <!-- PWA: registrazione Service Worker + auto-update -->
   <script>
     if ("serviceWorker" in navigator) {
+      let _swWaiting = null;
       let _swReloading = false;
+
+      const _showUpdateBar = () => {
+        document.getElementById("swUpdateBar").style.display = "block";
+      };
+      window._swUpdate = () => {
+        if (_swWaiting) {
+          _swWaiting.postMessage({ type: "SKIP_WAITING" });
+        } else {
+          window.location.reload();
+        }
+      };
       const _swReload = () => {
         if (_swReloading) return;
         _swReloading = true;
@@ -874,29 +889,31 @@
 
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("/sw.js").then(reg => {
-          // Controlla aggiornamenti del SW a ogni caricamento
-          reg.update().catch(()=>{});
-          // Se c'è già un SW in attesa, attivalo subito
-          if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
-          // Quando una nuova versione è installata e pronta, attivala
+          reg.update().catch(() => {});
+
+          // SW già in attesa al caricamento → mostra banner
+          if (reg.waiting) {
+            _swWaiting = reg.waiting;
+            _showUpdateBar();
+          }
+
           reg.addEventListener("updatefound", () => {
             const nw = reg.installing;
             if (!nw) return;
             nw.addEventListener("statechange", () => {
               if (nw.state === "installed" && navigator.serviceWorker.controller) {
-                nw.postMessage({ type: "SKIP_WAITING" });
+                // Nuovo SW pronto: mostra banner invece di ricaricare in silenzio
+                _swWaiting = nw;
+                _showUpdateBar();
               }
             });
           });
         }).catch(err => console.warn("SW registration failed:", err));
       });
 
-      // Pattern standard: quando il nuovo SW prende il controllo, ricarica.
-      // Solo se la pagina era già controllata (no reload alla primissima visita).
-      if (navigator.serviceWorker.controller) {
-        navigator.serviceWorker.addEventListener("controllerchange", _swReload);
-      }
-      // Fallback: messaggio esplicito dal SW
+      // Quando il SW prende il controllo (dopo SKIP_WAITING), ricarica
+      navigator.serviceWorker.addEventListener("controllerchange", _swReload);
+      // Fallback via messaggio esplicito
       navigator.serviceWorker.addEventListener("message", event => {
         if (event.data?.type === "SW_UPDATED") _swReload();
       });

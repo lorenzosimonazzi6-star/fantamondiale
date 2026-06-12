@@ -4469,11 +4469,34 @@ function renderSostSelfService() {
   const mySost     = _playerSostState[uid] || {};
   const adminSost  = state.sostituzioni?.[partId] || {};
   const rosaBase   = state.rose[partId];
+  const effectiveRosa = getEffectiveRosa(partId, 999) || rosaBase || {};
+  const capitano   = state.partecipanti?.find(p => p.id === partId)?.capitanoGiocatore || null;
+  const partNome   = state.partecipanti?.find(p => p.id === partId)?.nome || "";
 
   // Conta sost totali già fatte (player + admin per ogni finestra)
   const sostTotali = Object.values(getSostEffective(partId))
     .reduce((tot, arr) => tot + (arr?.length || 0), 0);
   const rimanenti  = MAX_SOST_TOTALI - sostTotali;
+
+  // Rosa registrata (con sost applicate)
+  const rosaHtml = effectiveRosa ? `<div class="my-rosa-section">
+    <div class="my-rosa-header">
+      <span class="my-rosa-title">La mia rosa</span>
+      ${partNome ? `<span style="font-size:12px;color:var(--text2)">${partNome}</span>` : ''}
+    </div>
+    ${['P','D','C','A'].map(r => {
+      const players = effectiveRosa[r] || [];
+      if (!players.length) return '';
+      return `<div class="my-rosa-ruolo">
+        <div class="my-rosa-ruolo-label">${_ruoloIcon(r)} ${_ruoloLabel(r)}</div>
+        <div class="my-rosa-players">
+          ${players.map(g => `<span class="my-rosa-player${g.nome === capitano ? ' my-rosa-cap' : ''}">
+            ${g.nome === capitano ? '⭐ ' : ''}${g.nome}<span class="my-rosa-naz">${g.nazione}</span>
+          </span>`).join('')}
+        </div>
+      </div>`;
+    }).join('')}
+  </div>` : '';
 
   // Header stato
   let headerHtml = `<div class="sost-self-header">
@@ -4563,6 +4586,7 @@ function renderSostSelfService() {
 
   wrap.innerHTML = `
     <div class="sost-self-wrap">
+      ${rosaHtml}
       ${headerHtml}
       ${finestraHtml}
       ${historyHtml ? `<div class="sost-history">${historyHtml}</div>` : ''}
@@ -4584,15 +4608,12 @@ function _buildOutOptions(ruolo, rosaBase, capitanoNome) {
 }
 
 function _buildInOptions(ruolo, nazione, rosaBase) {
-  // Giocatori noti dello stesso ruolo e stessa nazione, NON già in rosa
+  // globalState.giocatoriSquadra è { nazione: [{nome, ruolo}] }
   const inRosa = new Set((rosaBase[ruolo] || []).map(g => g.nome));
-  const candidati = (globalState.giocatoriSquadra || {});
-  const lista = [];
-  for (const [nome, info] of Object.entries(candidati)) {
-    if (info.ruolo === ruolo && info.nazione === nazione && !inRosa.has(nome)) {
-      lista.push(nome);
-    }
-  }
+  const candidati = (globalState.giocatoriSquadra?.[nazione] || []);
+  const lista = candidati
+    .filter(g => g.ruolo === ruolo && !inRosa.has(g.nome))
+    .map(g => g.nome);
   if (!lista.length) return `<option value="">Nessun giocatore disponibile</option>`;
   return lista.map(n => `<option value="${n}">${n}</option>`).join('');
 }

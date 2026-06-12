@@ -436,6 +436,7 @@ function calcolaTotGiocatore(nomeGioc, ruolo, nazione, partId, soloGiornata) {
   const part = partId ? state.partecipanti.find(p => p.id === partId) : null;
   const isCap = !!(part && part.capitanoGiocatore === nomeGioc);
   for (const gVoti of Object.values(gMap)) {
+    if (!gVoti || typeof gVoti !== "object") continue;
     const entry = gVoti[safeKey(nomeGioc)];
     if (entry === undefined) continue;
     const v = calcVotoGiornata(entry, ruolo, isCap);
@@ -450,7 +451,9 @@ function calcolaPuntiGiornata(partId, gId) {
   if (!rosa) return 0;
   let tot = 0;
   for (const [ruolo, arr] of Object.entries(rosa)) {
+    if (!Array.isArray(arr)) continue;
     for (const g of arr) {
+      if (!g?.nome) continue;
       tot += calcolaTotGiocatore(g.nome, ruolo, g.nazione, partId, gId);
     }
   }
@@ -471,7 +474,11 @@ function calcolaPuntiRosa(partId) {
     if (!rosa) return 0;
     let tot = 0;
     for (const [ruolo, arr] of Object.entries(rosa)) {
-      for (const g of arr) tot += calcolaTotGiocatore(g.nome, ruolo, g.nazione, partId, null);
+      if (!Array.isArray(arr)) continue;
+      for (const g of arr) {
+        if (!g?.nome) continue;
+        tot += calcolaTotGiocatore(g.nome, ruolo, g.nazione, partId, null);
+      }
     }
     return Math.round(tot * 10) / 10;
   }
@@ -485,7 +492,9 @@ function hasPendingVoti(partId, gId) {
   const rosa = state.rose[partId];
   if (!rosa) return false;
   for (const [, arr] of Object.entries(rosa)) {
+    if (!Array.isArray(arr)) continue;
     for (const g of arr) {
+      if (!g?.nome) continue;
       const entry = globalState.voti[g.nazione]?.[gId]?.[safeKey(g.nome)];
       if (!entry) return true;
     }
@@ -592,6 +601,8 @@ function renderStats() {
       <span class="material-symbols-outlined" style="font-size:32px;display:block;margin-bottom:8px;animation:spin 1.2s linear infinite">sync</span>
       <p style="margin:0;font-size:14px">Caricamento statistiche...</p>
     </div>`;
+    // Retry after 2s in case playerRose data arrives after this render
+    setTimeout(() => { if (currentPage() === "stats") renderStats(); }, 2000);
     return;
   }
 
@@ -603,7 +614,9 @@ function renderStats() {
     const rosa = state.rose[p.id];
     if (!rosa) continue;
     for (const [ruolo, arr] of Object.entries(rosa)) {
+      if (!Array.isArray(arr)) continue;
       for (const g of arr) {
+        if (!g?.nome) continue;
         const key = g.nome + "||" + (g.nazione || "");
         if (!ownership[key]) ownership[key] = { nome: g.nome, ruolo, nazione: g.nazione || "", count: 0, owners: [] };
         ownership[key].count++;
@@ -629,7 +642,9 @@ function renderStats() {
     const rosa = state.rose[p.id];
     if (!rosa) continue;
     for (const [, arr] of Object.entries(rosa)) {
+      if (!Array.isArray(arr)) continue;
       for (const g of arr) {
+        if (!g?.nome) continue;
         const naz = g.nazione || "";
         if (!nazioneScelte[naz]) nazioneScelte[naz] = {};
         nazioneScelte[naz][g.nome] = (nazioneScelte[naz][g.nome] || 0) + 1;
@@ -666,6 +681,7 @@ function renderStats() {
         const capNome = p.capitanoGiocatore;
         let capRuolo = null, capNazione = null;
         for (const [ruolo, arr] of Object.entries(state.rose[p.id] || {})) {
+          if (!Array.isArray(arr)) continue;
           const found = arr.find(g => g.nome === capNome);
           if (found) { capRuolo = ruolo; capNazione = found.nazione; break; }
         }
@@ -678,7 +694,7 @@ function renderStats() {
   }
 
   // ── HTML ─────────────────────────────────────────────────────
-  wrap.innerHTML = `
+  try { wrap.innerHTML = `
     <div class="stats-grid">
 
       <!-- Giocatori più scelti -->
@@ -816,7 +832,10 @@ function renderStats() {
       </div>
 
     </div>
-  `;
+  `; } catch(e) {
+    console.error("[renderStats] errore rendering:", e);
+    wrap.innerHTML = `<p style="color:var(--accent2);padding:20px">Errore rendering statistiche: ${e.message}</p>`;
+  }
 }
 
 // ── GIORNATA ─────────────────────────────────────────────────
@@ -1045,8 +1064,9 @@ function getGiocatoriNazione(naz) {
   const giocSet = new Map();
   for (const rosa of Object.values(state.rose)) {
     for (const [ruolo, arr] of Object.entries(rosa)) {
+      if (!Array.isArray(arr)) continue;
       for (const g of arr) {
-        if (g.nazione === naz && !giocSet.has(g.nome)) giocSet.set(g.nome, { nome:g.nome, ruolo });
+        if (g?.nazione === naz && !giocSet.has(g.nome)) giocSet.set(g.nome, { nome:g.nome, ruolo });
       }
     }
   }
@@ -1698,7 +1718,9 @@ function syncGiocatori(){
   if(!globalState.giocatoriSquadra)globalState.giocatoriSquadra={};
   for(const rosa of Object.values(state.rose)){
     for(const [ruolo,arr] of Object.entries(rosa)){
+      if(!Array.isArray(arr))continue;
       for(const g of arr){
+        if(!g?.nome)continue;
         if(!state.giocatoriSquadra[g.nazione])state.giocatoriSquadra[g.nazione]=[];
         if(!state.giocatoriSquadra[g.nazione].some(x=>x.nome===g.nome))
           state.giocatoriSquadra[g.nazione].push({nome:g.nome,ruolo});

@@ -104,6 +104,7 @@ function defaultState(){return defaultLegaState();}
 function sanitizeLegaState(s){
   if(!s)return defaultLegaState();
   if(!Array.isArray(s.partecipanti))s.partecipanti=[];
+  s.partecipanti = s.partecipanti.filter(Boolean); // rimuove null da buchi array Firebase
   if(!s.rose||typeof s.rose!="object")s.rose={};
   if(!s.giocatoriSquadra||typeof s.giocatoriSquadra!="object")s.giocatoriSquadra={};
   normalizeGiocatoriSquadra(s.giocatoriSquadra); // fix alias nomi (es. Congo → RD Congo)
@@ -2121,10 +2122,11 @@ function subscribePlayerRose(legaId) {
 function mergePlayerRoseIntoState() {
   if (!_playerRoseState || typeof _playerRoseState !== "object") return;
   if (!Array.isArray(state.partecipanti)) state.partecipanti = [];
+  state.partecipanti = state.partecipanti.filter(Boolean);
   if (!state.rose || typeof state.rose !== "object") state.rose = {};
   for (const [uid, data] of Object.entries(_playerRoseState)) {
     if (!data) continue;
-    let part = state.partecipanti.find(p => p.uid === uid);
+    let part = state.partecipanti.find(p => p && p.uid === uid);
     if (!part) {
       part = { id: uid, nome: data.nome || "Giocatore", uid, capitanoGiocatore: null };
       state.partecipanti.push(part);

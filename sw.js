@@ -33,18 +33,23 @@ self.addEventListener("install", event => {
   self.skipWaiting();
 });
 
-// ── Activate: elimina cache vecchie ───────────────────────
+// La pagina può chiedere di attivare subito una nuova versione in attesa
+self.addEventListener("message", event => {
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+});
+
+// ── Activate: elimina cache vecchie, poi avvisa le tab di ricaricarsi ──
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(
-        keys
-          .filter(k => k.startsWith("fa-") && k !== CACHE_STATIC)
-          .map(k => caches.delete(k))
-      )
-    )
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(k => k.startsWith("fa-") && k !== CACHE_STATIC)
+            .map(k => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: "window" }))
+      .then(clients => clients.forEach(c => c.postMessage({ type: "SW_UPDATED" })))
   );
-  self.clients.claim();
 });
 
 // ── Fetch: strategia per tipo di risorsa ──────────────────

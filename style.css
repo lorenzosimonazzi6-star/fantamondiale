@@ -211,6 +211,7 @@ body {
 .page{display:none;}
 .page.active{display:block;animation:fadeUp .3s ease;}
 @keyframes fadeUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+@keyframes spin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
 .page-header{margin-bottom:28px;}
 .page-header h1{font-family:'Outfit',sans-serif;font-size:42px;letter-spacing:3px;background:linear-gradient(135deg,var(--text) 0%,var(--text2) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
 .page-header .subtitle{color:var(--text2);margin-top:5px;font-size:13px;letter-spacing:.3px;}
@@ -758,8 +759,6 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 
 .home-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 36px; align-items: start; }
 @media(max-width: 1100px) { .home-grid { grid-template-columns: 1fr; } }
-.home-stories-col { padding-top: 4px; }
-.home-stories-col .section-title { margin-bottom: 14px; }
 .section-title { font-family: 'Outfit', sans-serif; font-size: 24px; color: var(--accent); margin-bottom: 8px; display: flex; align-items: center; }
 .section-desc { font-size: 14px; color: var(--text2); margin-bottom: 24px; line-height: 1.6; }
 
@@ -773,6 +772,8 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 .rule-card:nth-child(2) { animation-delay: 0.2s; }
 .rule-card:nth-child(3) { animation-delay: 0.3s; }
 .rule-card:nth-child(4) { animation-delay: 0.4s; }
+.rule-card:nth-child(5) { animation-delay: 0.5s; }
+.rule-card:nth-child(6) { animation-delay: 0.6s; }
 .rule-card:hover { border-color: var(--accent); transform: translateY(-4px); box-shadow: 0 8px 30px rgba(0,255,135,0.1); }
 .rule-icon { width: 48px; height: 48px; background: rgba(0,255,135,0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--accent); margin-bottom: 16px; border: 1px solid rgba(0,255,135,0.2); }
 .rule-icon .material-symbols-outlined { font-size: 28px; margin: 0; }
@@ -1352,18 +1353,6 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 @media(max-width:600px) {
   .rules-grid-fullwidth { grid-template-columns: 1fr; }
 }
-.home-stories-fullwidth {
-  margin-top: 40px;
-}
-.home-stories-fullwidth #fmSlideshow {
-  height: 340px;
-  margin-top: 20px;
-  margin-bottom: 0;
-}
-@media(max-width:600px) {
-  .home-stories-fullwidth #fmSlideshow { height: 220px; }
-}
-
 /* ── Home intro section (testo a tutta pagina) ── */
 .home-intro-section {
   margin-bottom: 32px;
@@ -1570,3 +1559,353 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
   .sost-form-row { flex-direction: column; align-items: flex-start; }
   .sost-select { width: 100%; }
 }
+
+/* ── BANNER VINCITORE ─────────────────────────────────────── */
+@keyframes trophyPulse {
+  0%,100% { transform: scale(1) rotate(-3deg); filter: drop-shadow(0 0 16px #ffd700); }
+  50%      { transform: scale(1.12) rotate(3deg); filter: drop-shadow(0 0 32px #ffd700); }
+}
+@keyframes starsShine {
+  0%,100% { opacity:.6; letter-spacing:6px; }
+  50%      { opacity:1;  letter-spacing:14px; }
+}
+@keyframes bannerGlow {
+  0%,100% { box-shadow: 0 0 40px rgba(255,215,0,.15), 0 8px 40px rgba(0,0,0,.5); }
+  50%      { box-shadow: 0 0 80px rgba(255,215,0,.35), 0 8px 40px rgba(0,0,0,.5); }
+}
+
+.winner-banner {
+  text-align: center;
+  background: linear-gradient(160deg, rgba(20,15,5,.97) 0%, rgba(10,8,2,.97) 100%);
+  border: 1px solid rgba(255,215,0,.4);
+  border-radius: var(--radius);
+  padding: 48px 32px 40px;
+  margin-top: 40px;
+  animation: bannerGlow 3s ease-in-out infinite;
+  position: relative;
+  overflow: hidden;
+}
+.winner-banner::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255,215,0,.08) 0%, transparent 70%);
+  pointer-events: none;
+}
+.winner-stars {
+  color: #ffd700;
+  font-size: 18px;
+  letter-spacing: 8px;
+  margin-bottom: 16px;
+  animation: starsShine 2.5s ease-in-out infinite;
+}
+.winner-trophy {
+  font-size: 80px;
+  line-height: 1;
+  margin-bottom: 16px;
+  display: inline-block;
+  animation: trophyPulse 2s ease-in-out infinite;
+}
+.winner-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 36px;
+  font-weight: 700;
+  color: #ffd700;
+  margin: 0 0 8px;
+  text-shadow: 0 0 20px rgba(255,215,0,.5);
+  letter-spacing: .5px;
+}
+.winner-subtitle {
+  font-size: 15px;
+  color: rgba(255,255,255,.65);
+  margin: 0 0 16px;
+}
+.winner-subtitle strong { color: rgba(255,255,255,.9); }
+.winner-score {
+  display: inline-block;
+  background: rgba(255,215,0,.12);
+  border: 1px solid rgba(255,215,0,.35);
+  color: #ffd700;
+  font-size: 22px;
+  font-weight: 700;
+  padding: 6px 24px;
+  border-radius: 99px;
+  margin-bottom: 28px;
+}
+.winner-podio {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.winner-podio-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: var(--radius-sm);
+  padding: 12px 20px;
+  min-width: 110px;
+  transition: var(--trans);
+}
+.winner-podio-item.winner-first {
+  background: rgba(255,215,0,.1);
+  border-color: rgba(255,215,0,.4);
+}
+.winner-medal { font-size: 22px; }
+.winner-podio-name { font-size: 13px; font-weight: 700; color: var(--text); }
+.winner-podio-pts  { font-size: 12px; color: var(--text2); }
+
+@media(max-width:600px) {
+  .winner-banner { padding: 36px 20px 32px; }
+  .winner-trophy { font-size: 60px; }
+  .winner-title  { font-size: 26px; }
+}
+
+/* ── BANNER ANNUNCIO CONVOCAZIONI ────────────────────────── */
+.home-announce-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(0,255,135,.07);
+  border: 1px solid rgba(0,255,135,.35);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-bottom: 28px;
+}
+.home-announce-icon {
+  flex-shrink: 0;
+  width: 40px; height: 40px;
+  background: rgba(0,255,135,.12);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--accent);
+}
+.home-announce-icon .material-symbols-outlined { font-size: 22px; margin: 0; }
+.home-announce-body {
+  flex: 1;
+  font-size: 14px;
+  color: var(--text2);
+  line-height: 1.5;
+}
+.home-announce-body strong { color: var(--text); }
+.home-announce-close {
+  flex-shrink: 0;
+  background: none; border: none;
+  color: var(--text2); cursor: pointer;
+  font-size: 16px; padding: 4px 8px;
+  border-radius: 6px; transition: var(--trans);
+}
+.home-announce-close:hover { background: rgba(255,255,255,.08); color: var(--text); }
+@media(max-width:600px) {
+  .home-announce-banner { flex-wrap: wrap; gap: 10px; }
+  .home-announce-icon { display: none; }
+}
+
+/* ── REGOLAMENTO (tab dedicata) ───────────────────────────── */
+.home-rules-cta { text-align: center; margin-top: 28px; }
+
+.rulebook { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+.rulebook-section {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 28px 28px 24px; box-shadow: var(--shadow);
+}
+.rulebook-section h2 {
+  font-family: 'Outfit', sans-serif; font-size: 22px; color: var(--text);
+  margin: 0 0 16px; display: flex; align-items: center; gap: 12px;
+}
+.rb-num {
+  flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%;
+  background: rgba(0,255,135,.12); border: 1px solid rgba(0,255,135,.4);
+  color: var(--accent); font-size: 16px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.rulebook-section h3 {
+  font-family: 'Outfit', sans-serif; font-size: 16px; color: var(--accent);
+  margin: 22px 0 10px;
+}
+.rulebook-section p { font-size: 14px; line-height: 1.65; color: var(--text2); margin: 0 0 12px; }
+.rulebook-section p strong, .rb-list strong { color: var(--text); }
+.rb-list { margin: 0 0 14px; padding-left: 22px; }
+.rb-list li { font-size: 14px; line-height: 1.7; color: var(--text2); }
+
+.rb-callout {
+  display: flex; gap: 14px; align-items: flex-start;
+  background: var(--bg3); border: 1px solid var(--border);
+  border-left: 3px solid var(--accent); border-radius: var(--radius-sm);
+  padding: 14px 16px; margin: 16px 0 0;
+}
+.rb-callout .material-symbols-outlined { color: var(--accent); font-size: 24px; flex-shrink: 0; }
+.rb-callout strong { display: block; color: var(--text); font-size: 14px; margin-bottom: 4px; }
+.rb-callout p { margin: 0; font-size: 13px; }
+.rb-callout-accent { border-left-color: #ffd700; }
+.rb-callout-accent .material-symbols-outlined { color: #ffd700; }
+
+.rb-example {
+  background: var(--bg3); border: 1px dashed var(--border2);
+  border-radius: var(--radius-sm); padding: 14px 16px; margin: 4px 0 8px;
+}
+.rb-example-label { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--text2); font-weight: 700; }
+.rb-example-rows { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.rb-example-rows div { font-size: 14px; color: var(--text2); }
+.rb-arrow { color: var(--accent); font-weight: 700; margin: 0 4px; }
+.rb-naz { font-size: 12px; color: var(--text2); opacity: .8; }
+
+.rb-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 6px 0 4px; }
+.rb-box { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; }
+.rb-box h3 { margin: 0 0 8px; font-size: 14px; color: var(--text); }
+.rb-table { width: 100%; border-collapse: collapse; }
+.rb-table td { font-size: 13px; padding: 5px 0; color: var(--text2); border-bottom: 1px solid var(--border); }
+.rb-table tr:last-child td { border-bottom: none; }
+.rb-table td:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rb-pos { color: var(--green); }
+.rb-neg { color: var(--red); }
+.rb-note { font-size: 13px; background: var(--bg3); border-radius: var(--radius-sm); padding: 10px 14px; margin-top: 14px; }
+
+.rulebook-back { text-align: center; padding: 8px 0 4px; }
+
+@media(max-width: 600px) {
+  .rulebook-section { padding: 20px 18px; }
+  .rulebook-section h2 { font-size: 19px; }
+  .rb-grid { grid-template-columns: 1fr; }
+}
+
+/* ── STATISTICHE LEGA ────────────────────────────────────── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.stats-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+}
+.stats-card--wide { grid-column: 1 / -1; }
+.stats-card--full { grid-column: 1 / -1; }
+.stats-card-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 16px;
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  padding-bottom: 10px;
+}
+.stats-subtitle { font-size: 12px; color: var(--text2); margin: -10px 0 12px; }
+.stats-rank-num { font-size: 12px; color: var(--text2); font-weight: 700; min-width: 20px; text-align: center; }
+
+/* Ownership (giocatori più scelti) */
+.stats-ownership-list { display: flex; flex-direction: column; gap: 7px; }
+.stats-own-row {
+  display: grid;
+  grid-template-columns: 22px 1fr 22px auto 100px 40px;
+  align-items: center;
+  gap: 8px;
+}
+.stats-own-rank { font-size: 12px; color: var(--text2); font-weight: 700; text-align: center; }
+.stats-own-name { font-size: 14px; color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats-own-flag { font-size: 14px; text-align: center; }
+.stats-own-naz  { font-size: 12px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats-own-bar-wrap { height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; }
+.stats-own-bar  { height: 100%; background: var(--accent); border-radius: 3px; }
+.stats-own-pct  { font-size: 12px; color: var(--accent); font-weight: 700; text-align: right; white-space: nowrap; }
+
+/* Capitani */
+.stats-cap-list { display: flex; flex-direction: column; gap: 10px; }
+.stats-cap-row  { display: flex; align-items: center; gap: 10px; }
+.stats-cap-name { flex: 1; font-size: 14px; color: var(--text); font-weight: 600; }
+.stats-cap-pct  { font-size: 12px; color: var(--accent); font-weight: 700; }
+
+/* Scelte per nazione */
+.stats-naz-scelte-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; padding-right: 4px; }
+.stats-naz-scelta-row  { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+.stats-naz-scelta-row:last-child { border-bottom: none; }
+.stats-naz-scelta-naz  { font-size: 12px; color: var(--text2); font-weight: 600; min-width: 108px; padding-top: 2px; }
+.stats-naz-scelta-picks { display: flex; flex-wrap: wrap; gap: 5px; }
+.stats-naz-pick { font-size: 12px; color: var(--text2); background: rgba(255,255,255,0.05); border-radius: 5px; padding: 2px 8px; white-space: nowrap; }
+.stats-naz-pick em { font-style: normal; color: var(--text2); margin-left: 3px; }
+.stats-naz-pick.top { color: var(--text); background: rgba(0,255,135,0.1); border: 1px solid rgba(0,255,135,0.2); }
+.stats-naz-pick.top em { color: var(--accent); font-weight: 700; }
+
+/* Stats locked (pre-deadline) */
+.stats-locked { text-align: center; padding: 64px 24px; }
+.stats-locked-icon { font-size: 48px; display: block; margin-bottom: 16px; }
+.stats-locked-title { font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 700; color: var(--text); margin: 0 0 10px; }
+.stats-locked-sub { font-size: 14px; color: var(--text2); line-height: 1.6; margin: 0; }
+
+/* Top scorer / top capitano (wide card, 2-col grid) */
+.stats-scorer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; }
+.stats-scorer-row  { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.stats-scorer-name { flex: 1; font-size: 14px; color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats-scorer-naz  { font-size: 12px; color: var(--text2); white-space: nowrap; }
+.stats-scorer-sub  { font-size: 11px; color: var(--text2); white-space: nowrap; }
+.stats-scorer-pts  { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 700; color: var(--accent); min-width: 44px; text-align: right; }
+
+/* Tracker sostituzioni */
+.stats-sost-list { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.stats-sost-row  { padding: 16px; background: rgba(0,0,0,0.15); border-radius: 10px; }
+.stats-sost-header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.stats-sost-nome   { flex: 1; font-size: 15px; font-weight: 700; color: var(--text); }
+.stats-sost-count  { font-size: 13px; font-weight: 700; color: var(--accent); }
+.stats-sost-count.low  { color: #FFD700; }
+.stats-sost-count.full { color: var(--accent2); }
+.stats-sost-bar-wrap { height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; margin-bottom: 12px; }
+.stats-sost-bar      { height: 100%; background: var(--accent); border-radius: 3px; }
+.stats-sost-bar.full { background: var(--accent2); }
+.stats-sost-finestra { margin-top: 8px; }
+.stats-sost-finestra-label { font-size: 11px; color: var(--text2); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 5px; }
+.stats-sost-swaps { display: flex; flex-wrap: wrap; gap: 8px; }
+.stats-sost-swap  { font-size: 12px; background: rgba(0,177,255,0.08); border: 1px solid rgba(0,177,255,0.15); border-radius: 6px; padding: 4px 10px; color: var(--text); white-space: nowrap; }
+.stats-sost-swap .out { color: var(--accent2); }
+.stats-sost-swap .in  { color: var(--accent); }
+
+@media (max-width: 768px) {
+  /* Layout */
+  .stats-grid          { grid-template-columns: 1fr; gap: 14px; overflow-x: hidden; }
+  .stats-scorer-grid   { grid-template-columns: 1fr; gap: 6px; }
+  .stats-sost-list     { grid-template-columns: 1fr; }
+  .stats-card          { padding: 14px; overflow: hidden; }
+  .stats-card-title    { font-size: 14px; margin-bottom: 10px; padding-bottom: 8px; }
+
+  /* Ownership */
+  .stats-own-naz       { display: none; }
+  .stats-own-row       { grid-template-columns: 20px 1fr 20px 68px 34px; gap: 5px; }
+  .stats-own-name      { font-size: 13px; }
+
+  /* Scorer rows — nasconde la nazione (troppo lunga su mobile) */
+  .stats-scorer-naz    { display: none; }
+  .stats-scorer-sub    { font-size: 11px; white-space: nowrap; overflow: hidden; max-width: 40px; }
+  .stats-scorer-pts    { font-size: 15px; min-width: 34px; }
+  .stats-scorer-name   { font-size: 13px; }
+  .stats-scorer-row    { min-width: 0; }
+
+  /* Capitani più scelti */
+  .stats-cap-row       { gap: 8px; }
+  .stats-cap-name      { font-size: 13px; }
+  .stats-cap-pct       { font-size: 11px; }
+
+  /* Scelte per nazione */
+  .stats-naz-scelta-naz  { min-width: 76px; width: 76px; font-size: 11px; }
+  .stats-naz-pick        { font-size: 10px; padding: 2px 5px; }
+  .stats-naz-scelte-list { max-height: 240px; }
+
+  /* Sostituzioni */
+  .stats-sost-row      { padding: 10px 12px; }
+  .stats-sost-nome     { font-size: 13px; }
+  .stats-sost-swap     { white-space: normal; word-break: break-word; font-size: 11px; padding: 3px 7px; }
+  .stats-sost-finestra-label { font-size: 10px; }
+}
+
+/* Toggle privacy rosa (nascondi/mostra agli altri) */
+.squadra-privacy-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+}
+@media(max-width:600px){ .squadra-privacy-row { gap: 8px; } }

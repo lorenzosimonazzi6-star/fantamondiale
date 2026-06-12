@@ -5,7 +5,7 @@
 const NAZIONALI = [
   "Algeria","Arabia Saudita","Argentina","Australia","Austria",
   "Belgio","Bosnia","Brasile","Canada","Capo Verde","Colombia",
-  "Congo","Corea del Sud","Costa d'Avorio","Croazia","Curacao",
+  "RD Congo","Corea del Sud","Costa d'Avorio","Croazia","Curacao",
   "Ecuador","Egitto","Francia","Germania","Ghana","Giappone","Giordania",
   "Haiti","Inghilterra","Iran","Iraq",
   "Marocco","Messico","Norvegia","Nuova Zelanda","Olanda","Panama","Paraguay",
@@ -25,11 +25,38 @@ const GIRONI = {
   "H": ["Spagna","Capo Verde","Arabia Saudita","Uruguay"],
   "I": ["Francia","Senegal","Iraq","Norvegia"],
   "J": ["Argentina","Algeria","Austria","Giordania"],
-  "K": ["Portogallo","Congo","Uzbekistan","Colombia"],
+  "K": ["Portogallo","RD Congo","Uzbekistan","Colombia"],
   "L": ["Inghilterra","Croazia","Ghana","Panama"],
 };
 
 const RUOLI   = { P:"Portieri", D:"Difensori", C:"Centrocampisti", A:"Attaccanti" };
+
+// Alias nomi nazioni: normalizza varianti CSV → nome canonico
+const NAZIONE_ALIASES = {
+  "Congo":                        "RD Congo",
+  "DR Congo":                     "RD Congo",
+  "Democratic Republic of Congo": "RD Congo",
+  "Congo DR":                     "RD Congo",
+  "DRC":                          "RD Congo",
+  "Curaçao":                      "Curacao",
+  "Curação":                      "Curacao",
+};
+function normalizeNazione(n) { return NAZIONE_ALIASES[n] || n; }
+
+// Normalizza chiavi giocatoriSquadra in-memory (fix alias senza riscrivere Firebase)
+function normalizeGiocatoriSquadra(obj) {
+  if (!obj) return obj;
+  for (const [alias, canonical] of Object.entries(NAZIONE_ALIASES)) {
+    if (obj[alias]) {
+      if (!obj[canonical]) obj[canonical] = [];
+      for (const g of obj[alias]) {
+        if (!obj[canonical].some(x => x.nome === g.nome)) obj[canonical].push(g);
+      }
+      delete obj[alias];
+    }
+  }
+  return obj;
+}
 
 const SUPERADMIN_PWD_HASH="b056fab42da260419217a7de0a31d107bd6fd385d5b3a03f9f168e7ec90d0d05";
 let superadminUnlocked=false;
@@ -79,6 +106,7 @@ function sanitizeLegaState(s){
   if(!Array.isArray(s.partecipanti))s.partecipanti=[];
   if(!s.rose||typeof s.rose!="object")s.rose={};
   if(!s.giocatoriSquadra||typeof s.giocatoriSquadra!="object")s.giocatoriSquadra={};
+  normalizeGiocatoriSquadra(s.giocatoriSquadra); // fix alias nomi (es. Congo → RD Congo)
   if(!s.sostituzioni||typeof s.sostituzioni!="object")s.sostituzioni={};
   if(!s.pwdHash)s.pwdHash=null;
   if(!s._updatedAt)s._updatedAt=0;
@@ -89,6 +117,7 @@ function sanitizeGlobalState(s){
   if(!s.voti||typeof s.voti!="object")s.voti={};
   if(!s.giornataCorrente)s.giornataCorrente="1";
   if(!s.giocatoriSquadra||typeof s.giocatoriSquadra!="object")s.giocatoriSquadra={};
+  normalizeGiocatoriSquadra(s.giocatoriSquadra); // fix alias nomi (es. Congo → RD Congo)
   if(!Array.isArray(s.nazionaliEliminate))s.nazionaliEliminate=[];
   if(!s._updatedAt)s._updatedAt=0;
   return s;
@@ -161,8 +190,11 @@ function listenLega(legaId){
   if(_fbUnsubLega){ _fbUnsubLega(); _fbUnsubLega=null; }
   _fbUnsubLega = window._onVal(window._ref(window._db,"leghe/"+legaId+"/state"),(snap)=>{
     const d=snap.val();if(!d)return;
-    if((d._updatedAt||0)<=(state._updatedAt||0))return;
-    state=sanitizeLegaState(d);saveLocalOnly();renderPage(currentPage());
+    const roseVuote = !state.rose || Object.keys(state.rose).length === 0;
+    if((d._updatedAt||0)<=(state._updatedAt||0) && !roseVuote)return;
+    state=sanitizeLegaState(d);
+    mergePlayerRoseIntoState(); // riapplica iscrizioni/rose self-service
+    saveLocalOnly();renderPage(currentPage());
     showSyncBar("🔄 Lega aggiornata",2000);
   });
 }
@@ -179,12 +211,21 @@ function listenGlobal(){
     renderPage(currentPage());showSyncBar("🔄 Dati aggiornati",2000);
   });
 }
-function listenFirebase(){listenGlobal();if(currentLegaId)listenLega(currentLegaId);}
+function listenFirebase(){
+  listenGlobal();
+  if(currentLegaId){
+    listenLega(currentLegaId);
+    subscribePlayerSostituzioni(currentLegaId);
+    subscribePlayerRose(currentLegaId);
+  }
+}
 
 // Pausa/riprendi listener al cambio visibilità tab
 function _fbDetachAll(){
   if(_fbUnsubGlobal){_fbUnsubGlobal();_fbUnsubGlobal=null;fbGlobalListening=false;}
   if(_fbUnsubLega){_fbUnsubLega();_fbUnsubLega=null;}
+  if(_playerSostUnsubscribe){_playerSostUnsubscribe();_playerSostUnsubscribe=null;}
+  if(_playerRoseUnsubscribe){_playerRoseUnsubscribe();_playerRoseUnsubscribe=null;}
 }
 function _fbReattach(){
   // Rileggi da localStorage (cache locale) + riaggiancia i listener live
@@ -265,8 +306,9 @@ document.getElementById("drawerClose")?.addEventListener("click", closeMainDrawe
 document.getElementById("drawerOverlay")?.addEventListener("click", closeMainDrawer);
 
 function renderPage(p){
-
+  if(p==="home")     { renderAnnounceBanner(); renderWinnerBanner(); }
   if(p==="classifica")renderClassifica();
+  if(p==="stats")    renderStats();
   if(p==="squadra")renderSquadraPage();
   if(p==="giocatori")renderGiocatoriPage();
   if(p==="giornata")renderGiornata();
@@ -274,6 +316,63 @@ function renderPage(p){
   if(p==="admin")renderAdminPage();
   if(p==="superadmin")renderSuperadminPage();
   if(p==="chat")renderChat();
+}
+
+// ── BANNER ANNUNCIO (sparisce dopo la deadline) ───────────────
+function renderAnnounceBanner() {
+  const el = document.getElementById("home-announce-banner");
+  if (!el) return;
+  // Dopo la deadline non ha più senso: nascondi definitivamente
+  if (isDeadlinePassata()) { el.style.display = "none"; }
+}
+
+// ── BANNER VINCITORE (appare dopo la finale) ──────────────────
+function renderWinnerBanner() {
+  const wrap = document.getElementById("home-winner-banner");
+  if (!wrap) return;
+
+  // Nascondi se: nessuna lega attiva, torneo non ancora concluso, o nessuna rosa
+  if (!currentLegaId || !isFinalePassata() || !state.partecipanti?.length) {
+    wrap.innerHTML = ""; return;
+  }
+
+  // Calcola classifica finale
+  const ranking = state.partecipanti
+    .map(p => ({ ...p, punti: calcolaPuntiRosa(p.id) }))
+    .sort((a, b) => b.punti - a.punti);
+
+  if (!ranking.length || ranking[0].punti === 0) { wrap.innerHTML = ""; return; }
+
+  const max = ranking[0].punti;
+  const vincitori = ranking.filter(p => p.punti === max);
+  const legaNome  = currentLegaMeta?.nome || "la tua lega";
+
+  // Top-3 podio (escluso chi è già nei vincitori se parità)
+  const podio = ranking.slice(0, Math.min(3, ranking.length));
+
+  const podioHtml = podio.map((p, i) => {
+    const medals = ["🥇","🥈","🥉"];
+    const isWinner = p.punti === max;
+    return `<div class="winner-podio-item${isWinner ? " winner-first" : ""}">
+      <span class="winner-medal">${medals[i]}</span>
+      <span class="winner-podio-name">${p.nome}</span>
+      <span class="winner-podio-pts">${p.punti.toFixed(1)} pt</span>
+    </div>`;
+  }).join("");
+
+  const titolo = vincitori.length > 1
+    ? vincitori.map(v => v.nome).join(" & ")
+    : vincitori[0].nome;
+
+  wrap.innerHTML = `
+    <div class="winner-banner">
+      <div class="winner-stars">★ ★ ★ ★ ★</div>
+      <div class="winner-trophy">🏆</div>
+      <h2 class="winner-title">${titolo}</h2>
+      <p class="winner-subtitle">Vincitore di <strong>${legaNome}</strong> · FIFA World Cup 2026</p>
+      <div class="winner-score">${max.toFixed(1)} punti</div>
+      <div class="winner-podio">${podioHtml}</div>
+    </div>`;
 }
 
 
@@ -326,6 +425,8 @@ function calcVotoGiornata(sv_entry, ruolo, isCap) {
   return Math.round(tot * 10) / 10;
 }
 
+function safeKey(s) { return String(s).replace(/[.#$[\]]/g, "_"); }
+
 function calcolaTotGiocatore(nomeGioc, ruolo, nazione, partId, soloGiornata) {
   const votiNaz = globalState.voti[nazione] || {};
   let tot = 0;
@@ -335,7 +436,7 @@ function calcolaTotGiocatore(nomeGioc, ruolo, nazione, partId, soloGiornata) {
   const part = partId ? state.partecipanti.find(p => p.id === partId) : null;
   const isCap = !!(part && part.capitanoGiocatore === nomeGioc);
   for (const gVoti of Object.values(gMap)) {
-    const entry = gVoti[nomeGioc];
+    const entry = gVoti[safeKey(nomeGioc)];
     if (entry === undefined) continue;
     const v = calcVotoGiornata(entry, ruolo, isCap);
     if (v !== null) tot += v;
@@ -385,7 +486,7 @@ function hasPendingVoti(partId, gId) {
   if (!rosa) return false;
   for (const [, arr] of Object.entries(rosa)) {
     for (const g of arr) {
-      const entry = globalState.voti[g.nazione]?.[gId]?.[g.nome];
+      const entry = globalState.voti[g.nazione]?.[gId]?.[safeKey(g.nome)];
       if (!entry) return true;
     }
   }
@@ -396,7 +497,7 @@ function countPendingVotiSquadra(naz, gId) {
   const players = getGiocatoriNazione(naz);
   let pending = 0;
   for (const g of players) {
-    const entry = globalState.voti[naz]?.[gId]?.[g.nome];
+    const entry = globalState.voti[naz]?.[gId]?.[safeKey(g.nome)];
     if (!entry) pending++;
   }
   return pending;
@@ -458,6 +559,266 @@ document.querySelectorAll(".sortable").forEach(th => {
   });
 });
 
+// ── STATISTICHE LEGA ─────────────────────────────────────────
+function renderStats() {
+  const wrap = document.getElementById("stats-content");
+  if (!wrap) return;
+
+  // Tab visibile solo dopo la deadline di creazione squadre
+  if (!isDeadlinePassata()) {
+    wrap.innerHTML = `
+      <div class="stats-locked">
+        <span class="stats-locked-icon">📊</span>
+        <p class="stats-locked-title">Statistiche disponibili dopo la deadline</p>
+        <p class="stats-locked-sub">Le rose sono ancora in fase di creazione.<br>Le statistiche si sbloccano l'<strong>11 giugno 2026 alle 21:00</strong>.</p>
+      </div>`;
+    return;
+  }
+
+  if (!currentLegaId) {
+    wrap.innerHTML = `<p class="hint" style="text-align:center;padding:40px 0">Entra in una lega per vedere le statistiche.</p>`;
+    return;
+  }
+
+  // Assicura che i dati playerRose siano sempre mergiati nello state
+  // (necessario se il listener ha sparato mentre eravamo su un'altra pagina)
+  mergePlayerRoseIntoState();
+
+  const parts      = state.partecipanti || [];
+  const totalParts = parts.filter(p => !!state.rose[p.id]).length;
+
+  if (!totalParts) {
+    wrap.innerHTML = `<div style="text-align:center;padding:40px 0;color:var(--text2)">
+      <span class="material-symbols-outlined" style="font-size:32px;display:block;margin-bottom:8px;animation:spin 1.2s linear infinite">sync</span>
+      <p style="margin:0;font-size:14px">Caricamento statistiche...</p>
+    </div>`;
+    return;
+  }
+
+  // ── Ownership map: chiave "nome||nazione" → { nome, ruolo, nazione, count, owners[] }
+  const ownership   = {};
+  const captainMap  = {};
+
+  for (const p of parts) {
+    const rosa = state.rose[p.id];
+    if (!rosa) continue;
+    for (const [ruolo, arr] of Object.entries(rosa)) {
+      for (const g of arr) {
+        const key = g.nome + "||" + (g.nazione || "");
+        if (!ownership[key]) ownership[key] = { nome: g.nome, ruolo, nazione: g.nazione || "", count: 0, owners: [] };
+        ownership[key].count++;
+        ownership[key].owners.push(p.nome);
+      }
+    }
+    const cap = p.capitanoGiocatore;
+    if (cap) {
+      if (!captainMap[cap]) captainMap[cap] = { count: 0, owners: [] };
+      captainMap[cap].count++;
+      captainMap[cap].owners.push(p.nome);
+    }
+  }
+
+  const allPlayers  = Object.values(ownership).sort((a, b) => b.count - a.count);
+  const topPlayers  = allPlayers.slice(0, 10);
+  const topCaptains = Object.entries(captainMap).sort((a, b) => b[1].count - a[1].count);
+
+  // Scelte per nazione: per ogni nazione, quali giocatori sono stati scelti e da quanti
+  // Struttura: { nazione → { nomeGiocatore → count } }
+  const nazioneScelte = {};
+  for (const p of parts) {
+    const rosa = state.rose[p.id];
+    if (!rosa) continue;
+    for (const [, arr] of Object.entries(rosa)) {
+      for (const g of arr) {
+        const naz = g.nazione || "";
+        if (!nazioneScelte[naz]) nazioneScelte[naz] = {};
+        nazioneScelte[naz][g.nome] = (nazioneScelte[naz][g.nome] || 0) + 1;
+      }
+    }
+  }
+  // Ordina: prima le nazioni con più disaccordo (più scelte diverse), poi per nazione
+  const nazioniOrdinate = Object.entries(nazioneScelte)
+    .map(([naz, picks]) => {
+      const sorted = Object.entries(picks).sort((a, b) => b[1] - a[1]);
+      const topCount = sorted[0]?.[1] || 0;
+      const unique   = sorted.length; // numero di giocatori diversi scelti
+      return { naz, picks: sorted, topCount, unique };
+    })
+    .sort((a, b) => b.unique - a.unique || a.naz.localeCompare(b.naz));
+
+  // ── Scoring stats ────────────────────────────────────────────
+  const hasVoti  = Object.keys(globalState.voti || {}).length > 0;
+  let topScorers = [], topCapScorers = [];
+
+  if (hasVoti) {
+    // Giocatori più redditizi: punteggio base (senza bonus capitano)
+    topScorers = Object.values(ownership)
+      .map(g => ({ ...g, pts: calcolaTotGiocatore(g.nome, g.ruolo, g.nazione, null, null) }))
+      .filter(g => g.pts > 0)
+      .sort((a, b) => b.pts - a.pts)
+      .slice(0, 8);
+
+    // Rendimento capitani: deduplicati per nome, punteggio con bonus capitano
+    const _capMap = {};
+    parts
+      .filter(p => p.capitanoGiocatore && state.rose[p.id])
+      .forEach(p => {
+        const capNome = p.capitanoGiocatore;
+        let capRuolo = null, capNazione = null;
+        for (const [ruolo, arr] of Object.entries(state.rose[p.id] || {})) {
+          const found = arr.find(g => g.nome === capNome);
+          if (found) { capRuolo = ruolo; capNazione = found.nazione; break; }
+        }
+        const pts = capRuolo ? calcolaTotGiocatore(capNome, capRuolo, capNazione, p.id, null) : 0;
+        if (!_capMap[capNome]) _capMap[capNome] = { capNome, capNazione, capRuolo, pts, count: 0 };
+        _capMap[capNome].count++;
+        if (pts > _capMap[capNome].pts) _capMap[capNome].pts = pts;
+      });
+    topCapScorers = Object.values(_capMap).sort((a, b) => b.pts - a.pts);
+  }
+
+  // ── HTML ─────────────────────────────────────────────────────
+  wrap.innerHTML = `
+    <div class="stats-grid">
+
+      <!-- Giocatori più scelti -->
+      <div class="stats-card stats-card--wide">
+        <h3 class="stats-card-title">🏅 Giocatori più scelti</h3>
+        <div class="stats-ownership-list">
+          ${topPlayers.map((g, i) => {
+            const pct = Math.round((g.count / totalParts) * 100);
+            return `<div class="stats-own-row">
+              <span class="stats-own-rank">${i + 1}</span>
+              <span class="stats-own-name">${g.nome}</span>
+              <span class="stats-own-flag">${_ruoloIcon(g.ruolo)}</span>
+              <span class="stats-own-naz">${g.nazione}</span>
+              <div class="stats-own-bar-wrap"><div class="stats-own-bar" style="width:${pct}%"></div></div>
+              <span class="stats-own-pct">${g.count}/${totalParts}</span>
+            </div>`;
+          }).join("")}
+        </div>
+      </div>
+
+      <!-- Capitani più scelti -->
+      <div class="stats-card">
+        <h3 class="stats-card-title">👑 Capitani più scelti</h3>
+        ${topCaptains.length === 0
+          ? `<p class="hint">Nessun capitano ancora scelto.</p>`
+          : `<div class="stats-cap-list">
+              ${topCaptains.map(([nome, d], i) => {
+                const pct = Math.round((d.count / totalParts) * 100);
+                return `<div class="stats-cap-row">
+                  <span class="stats-rank-num">${i + 1}</span>
+                  <span class="stats-cap-name">${nome}</span>
+                  <span class="stats-cap-pct">${d.count}/${totalParts} · ${pct}%</span>
+                </div>`;
+              }).join("")}
+            </div>`
+        }
+      </div>
+
+      <!-- Scelte per nazione -->
+      <div class="stats-card">
+        <h3 class="stats-card-title">🗺 Scelte per nazione</h3>
+        <p class="stats-subtitle">Prima: nazioni con più scelte diverse (disaccordo)</p>
+        <div class="stats-naz-scelte-list">
+          ${nazioniOrdinate.map(({ naz, picks, unique }) => {
+            const picksHtml = picks.map(([nome, cnt]) =>
+              `<span class="stats-naz-pick ${cnt === picks[0][1] ? "top" : ""}">${nome} <em>${cnt}</em></span>`
+            ).join("");
+            return `<div class="stats-naz-scelta-row">
+              <span class="stats-naz-scelta-naz">${naz}</span>
+              <div class="stats-naz-scelta-picks">${picksHtml}</div>
+            </div>`;
+          }).join("")}
+        </div>
+      </div>
+
+
+      <!-- Giocatori più redditizi -->
+      <div class="stats-card stats-card--wide">
+        <h3 class="stats-card-title">⭐ Giocatori più redditizi</h3>
+        ${!hasVoti
+          ? `<p class="hint">Disponibile dopo l'inserimento dei primi voti.</p>`
+          : topScorers.length === 0
+            ? `<p class="hint">Nessun voto inserito ancora.</p>`
+            : `<div class="stats-scorer-grid">
+                ${topScorers.map((g, i) => `
+                  <div class="stats-scorer-row">
+                    <span class="stats-rank-num">${i + 1}</span>
+                    <span class="stats-own-flag">${_ruoloIcon(g.ruolo)}</span>
+                    <span class="stats-scorer-name">${g.nome}</span>
+                    <span class="stats-scorer-naz">${g.nazione}</span>
+                    <span class="stats-scorer-pts">${g.pts.toFixed(1)}</span>
+                  </div>
+                `).join("")}
+              </div>`
+        }
+      </div>
+
+      <!-- Rendimento capitani -->
+      <div class="stats-card stats-card--wide">
+        <h3 class="stats-card-title">🎖 Rendimento capitani</h3>
+        ${!hasVoti
+          ? `<p class="hint">Disponibile dopo l'inserimento dei primi voti.</p>`
+          : topCapScorers.length === 0
+            ? `<p class="hint">Nessun capitano con voti ancora.</p>`
+            : `<div class="stats-scorer-grid">
+                ${topCapScorers.map((c, i) => `
+                  <div class="stats-scorer-row">
+                    <span class="stats-rank-num">${i + 1}</span>
+                    <span class="stats-own-flag">${_ruoloIcon(c.capRuolo)}</span>
+                    <span class="stats-scorer-name">${c.capNome}</span>
+                    ${c.count > 1 ? `<span class="stats-scorer-sub">×${c.count}</span>` : `<span class="stats-scorer-sub"></span>`}
+                    <span class="stats-scorer-naz">${c.capNazione || ""}</span>
+                    <span class="stats-scorer-pts">${c.pts.toFixed(1)}</span>
+                  </div>
+                `).join("")}
+              </div>`
+        }
+      </div>
+
+      <!-- Tracker Sostituzioni -->
+      <div class="stats-card stats-card--full">
+        <h3 class="stats-card-title">🔄 Tracker Sostituzioni</h3>
+        <div class="stats-sost-list">
+          ${parts.map(p => {
+            const sost    = getSostEffective(p.id);
+            // Primo passaggio: conta il totale
+            let totalUsed = 0;
+            for (const fId of Object.keys(FINESTRE_TIMING)) totalUsed += (sost[fId] || []).length;
+            // Secondo passaggio: costruisce lo storico per finestra
+            const finestreHtml = Object.entries(FINESTRE_TIMING).map(([fId, f]) => {
+              const sostArr = sost[fId] || [];
+              if (!sostArr.length) return "";
+              return `<div class="stats-sost-finestra">
+                <span class="stats-sost-finestra-label">${f.label}</span>
+                <div class="stats-sost-swaps">
+                  ${sostArr.map(s => {
+                    const outNome = s.outNome || s.out || "?";
+                    const inNome  = s.inNome  || s.in  || "?";
+                    return `<span class="stats-sost-swap">${_ruoloIcon(s.ruolo)} <span class="out">${outNome}</span> → <span class="in">${inNome}</span></span>`;
+                  }).join("")}
+                </div>
+              </div>`;
+            }).join("");
+            const pct = Math.round(totalUsed / MAX_SOST_TOTALI * 100);
+            return `<div class="stats-sost-row">
+              <div class="stats-sost-header">
+                <span class="stats-sost-nome">${p.nome}</span>
+                <span class="stats-sost-count ${totalUsed === MAX_SOST_TOTALI ? "full" : totalUsed >= MAX_SOST_TOTALI - 1 ? "low" : ""}">${totalUsed}/${MAX_SOST_TOTALI}</span>
+              </div>
+              <div class="stats-sost-bar-wrap"><div class="stats-sost-bar ${totalUsed === MAX_SOST_TOTALI ? "full" : ""}" style="width:${pct}%"></div></div>
+              ${finestreHtml || `<p class="hint" style="margin:4px 0 0;font-size:12px">Nessuna sostituzione effettuata.</p>`}
+            </div>`;
+          }).join("")}
+        </div>
+      </div>
+
+    </div>
+  `;
+}
+
 // ── GIORNATA ─────────────────────────────────────────────────
 function renderGiornata() { buildGiornata(); }
 
@@ -503,7 +864,20 @@ function buildGiornata() {
     const cap  = p.capitanoGiocatore;
     let body = "";
 
-    if (!rosa || !Object.values(rosa).some(a=>a.length)) {
+    // Rosa nascosta dal proprietario, visibile solo dopo il calcio d'inizio.
+    // Il proprietario vede sempre la propria.
+    const isMine      = currentUser && p.uid === currentUser.uid;
+    const isNascosta  = p.uid && !!_playerRoseState[p.uid]?.nascosta && !isDeadlinePassata();
+    const isHidden    = isNascosta && !isMine;   // nascosta agli ALTRI
+    const isMineHidden= isNascosta && isMine;    // la MIA rosa è nascosta (mostro il lucchetto anche a me)
+
+    if (isHidden) {
+      body = `<div style="padding:28px 12px;color:var(--text2);font-size:13px;text-align:center">
+        <span class="material-symbols-outlined" style="font-size:34px;opacity:.55">lock</span>
+        <p style="margin:8px 0 0;font-weight:600">Rosa nascosta dal proprietario</p>
+        <p style="margin:2px 0 0;font-size:11px">Sarà visibile dopo il calcio d'inizio</p>
+      </div>`;
+    } else if (!rosa || !Object.values(rosa).some(a=>a.length)) {
       body = `<div style="padding:12px;color:var(--text2);font-size:12px;text-align:center">Rosa non caricata</div>`;
     } else {
       const trows = Object.keys(RUOLI).map(ruolo => {
@@ -513,7 +887,7 @@ function buildGiornata() {
           <span class="ruolo-badge ruolo-${ruolo}" style="font-size:10px;padding:2px 6px">${ruolo}</span>
           <span style="margin-left:6px;font-weight:600">${RUOLI[ruolo]} · ${arr.length}</span></td></tr>`;
         const rows = arr.map(g => {
-          const entry  = globalState.voti[g.nazione]?.[gId]?.[g.nome];
+          const entry  = globalState.voti[g.nazione]?.[gId]?.[safeKey(g.nome)];
           const isCap  = cap === g.nome;
           const isSV   = entry?.sv;
           const v      = entry && !isSV ? parseFloat(entry.v)||0 : null;
@@ -568,10 +942,15 @@ function buildGiornata() {
     }
 
     const pendingWarn = item.pending ? ` <span style="font-size:10px;color:var(--orange)">⚠</span>` : "";
+    const lockIcon = isHidden
+      ? ` <span title="Rosa nascosta dal proprietario" style="font-size:12px">🔒</span>`
+      : isMineHidden
+      ? ` <span title="La tua rosa è nascosta agli altri" style="font-size:11px;opacity:.7">🔒</span>`
+      : "";
     return `<div class="acc-item" id="acc_${p.id}" style="width:100%;box-sizing:border-box;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
       <div class="acc-header" style="display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;transition:background .15s;" data-id="${p.id}">
         <span style="font-family:'Outfit',sans-serif;font-size:18px;color:${rankColor(i)};flex-shrink:0">${i<3?medals[i]:i+1}</span>
-        <span style="font-family:'Outfit',sans-serif;font-size:16px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.nome}${pendingWarn}</span>
+        <span style="font-family:'Outfit',sans-serif;font-size:16px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.nome}${lockIcon}${pendingWarn}</span>
         <span style="font-family:'Outfit',sans-serif;font-size:20px;font-weight:700;color:var(--accent);flex-shrink:0">${item.pts.toFixed(1)}</span>
         <span class="acc-chevron" style="font-size:12px;color:var(--text2);flex-shrink:0;transition:transform .25s">▼</span>
       </div>
@@ -715,7 +1094,7 @@ function renderVotiTable() {
   }
 
   const rows = giocatori.map(g => {
-    const entry = savedVoti[g.nome] || {};
+    const entry = savedVoti[safeKey(g.nome)] || {};
     const isSV  = !!entry.sv;
     const v     = entry.v !== undefined ? entry.v : "";
     const flags = entry.flags || {};
@@ -734,14 +1113,14 @@ function renderVotiTable() {
           const count = val || 0;
           const isActive = count > 0;
           // Show explicit counter with - / count / + buttons for multi flags
-          return `<span class="flag-multi-wrap ${f.cls}${isActive?" active":""}" data-flag="${f.key}" data-nome="${g.nome}">
-            <button class="flag-multi-dec" data-flag="${f.key}" data-nome="${g.nome}" title="Rimuovi ${f.label}" ${count===0?"disabled":""}>−</button>
+          return `<span class="flag-multi-wrap ${f.cls}${isActive?" active":""}" data-flag="${f.key}" data-nome="${safeKey(g.nome)}">
+            <button class="flag-multi-dec" data-flag="${f.key}" data-nome="${safeKey(g.nome)}" title="Rimuovi ${f.label}" ${count===0?"disabled":""}>−</button>
             <span class="flag-multi-label" title="${f.label}">${f.label.split(' ')[0]} <span class="flag-multi-count">${count}</span></span>
-            <button class="flag-multi-inc" data-flag="${f.key}" data-nome="${g.nome}" title="Aggiungi ${f.label}">+</button>
+            <button class="flag-multi-inc" data-flag="${f.key}" data-nome="${safeKey(g.nome)}" title="Aggiungi ${f.label}">+</button>
           </span>`;
         } else {
           const isActive = !!val;
-          return `<button class="flag-btn ${f.cls}${isActive?" active":""}" data-flag="${f.key}" data-multi="false" data-nome="${g.nome}" title="${f.label}">
+          return `<button class="flag-btn ${f.cls}${isActive?" active":""}" data-flag="${f.key}" data-multi="false" data-nome="${safeKey(g.nome)}" title="${f.label}">
             ${f.label}
           </button>`;
         }
@@ -763,14 +1142,14 @@ function renderVotiTable() {
     }
 
     const vInput = isEdit
-      ? `<input type="number" class="inp-v" data-nome="${g.nome}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV?"disabled style='opacity:.4'":""}>`
+      ? `<input type="number" class="inp-v" data-nome="${safeKey(g.nome)}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV?"disabled style='opacity:.4'":""}>`
       : `<span style="font-weight:600">${isSV?"<em style='color:var(--text2)'>SV</em>":v!==""?parseFloat(v).toFixed(1):"–"}</span>`;
 
     const svBtn = isEdit
-      ? `<button class="sv-btn${isSV?" active":""}" data-nome="${g.nome}" title="Senza Voto">SV</button>`
+      ? `<button class="sv-btn${isSV?" active":""}" data-nome="${safeKey(g.nome)}" title="Senza Voto">SV</button>`
       : "";
 
-    return `<tr data-nome="${g.nome}" data-ruolo="${g.ruolo}"${isSV?' class="sv-row"':""}>
+    return `<tr data-nome="${safeKey(g.nome)}" data-ruolo="${g.ruolo}"${isSV?' class="sv-row"':""}>
       <td><span class="ruolo-badge ruolo-${g.ruolo}">${g.ruolo}</span></td>
       <td style="font-weight:600;font-size:14px">${g.nome}</td>
       <td class="center">${vInput}${svBtn}</td>
@@ -1301,7 +1680,7 @@ function parseSuperGiocatoriCSV(csv) {
     const parts = lines[i].split(sep).map(s => s.trim());
     if (parts.length <= Math.max(iNome, iSquadra, iRuolo)) { skippati++; continue; }
     const nome    = parts[iNome];
-    const squadra = parts[iSquadra];
+    const squadra = normalizeNazione(parts[iSquadra]);
     const ruolo   = parts[iRuolo].toUpperCase().charAt(0); // prende solo la prima lettera: "POR"→"P"
     if (!nome || !squadra || !RUOLI_VALIDI[ruolo]) { skippati++; continue; }
     if (!db[squadra]) db[squadra] = [];
@@ -1404,7 +1783,27 @@ function renderGrafico() {
     return;
   }
 
-  const giornateIds = Object.keys(GIORNATE_FALLBACK).map(Number).sort((a,b)=>a-b);
+  const GIORNATE_KICKOFF = {
+    1: Date.parse("2026-06-11T19:00:00Z"),
+    2: Date.parse("2026-06-18T16:00:00Z"),
+    3: Date.parse("2026-06-24T19:00:00Z"),
+    4: Date.parse("2026-07-01T00:00:00Z"),
+    5: Date.parse("2026-07-04T00:00:00Z"),
+    6: Date.parse("2026-07-07T00:00:00Z"),
+    7: Date.parse("2026-07-11T00:00:00Z"),
+    8: Date.parse("2026-07-14T00:00:00Z"),
+  };
+  const now = Date.now();
+  const giornateIds = Object.keys(GIORNATE_FALLBACK)
+    .map(Number)
+    .sort((a,b)=>a-b)
+    .filter(id => now >= (GIORNATE_KICKOFF[id] || 0));
+
+  if (!giornateIds.length) {
+    wrap.innerHTML = `<div class="empty-state"><div class="icon">📈</div><p>Il torneo non è ancora iniziato.</p></div>`;
+    return;
+  }
+
   const labels = giornateIds.map(id => GIORNATE_FALLBACK[id]);
   const colors = ["#e8ff3a","#ff6b35","#2ecc71","#3498db","#9b59b6","#e74c3c","#f39c12","#1abc9c","#e91e8c","#00bcd4","#ff5722","#8bc34a"];
 
@@ -1683,6 +2082,94 @@ let _finestreAperte = {}; // { "pid_fid": true }
 let _playerSostState = {};
 let _playerSostUnsubscribe = null;
 
+// ── ISCRIZIONE E ROSA SELF-SERVICE (playerRose) ───────────────
+// Ogni utente scrive il proprio nodo leghe/{id}/playerRose/{uid}.
+// È così che i partecipanti si auto-registrano senza intervento admin.
+let _playerRoseState = {};
+let _playerRoseUnsubscribe = null;
+
+function subscribePlayerRose(legaId) {
+  if (_playerRoseUnsubscribe) { _playerRoseUnsubscribe(); _playerRoseUnsubscribe = null; }
+  if (!window._onVal || !window._db) return;
+  const path = window._ref(window._db, `leghe/${legaId}/playerRose`);
+  _playerRoseUnsubscribe = window._onVal(path, snap => {
+    _playerRoseState = snap.val() || {};
+    mergePlayerRoseIntoState();
+    renderPage(currentPage());
+  }, err => {
+    console.warn("⚠️ subscribePlayerRose error:", err.code, "— retry in 5s");
+    _playerRoseUnsubscribe = null;
+    setTimeout(() => { if (currentLegaId === legaId) subscribePlayerRose(legaId); }, 5000);
+  });
+}
+
+// Fonde i partecipanti/rose auto-registrati nello state in-memory.
+// I membri auto-iscritti gestiscono la propria rosa (fonte di verità = playerRose);
+// i partecipanti aggiunti manualmente dall'admin (senza uid) restano intatti.
+function mergePlayerRoseIntoState() {
+  if (!_playerRoseState || typeof _playerRoseState !== "object") return;
+  if (!Array.isArray(state.partecipanti)) state.partecipanti = [];
+  if (!state.rose || typeof state.rose !== "object") state.rose = {};
+  for (const [uid, data] of Object.entries(_playerRoseState)) {
+    if (!data) continue;
+    let part = state.partecipanti.find(p => p.uid === uid);
+    if (!part) {
+      part = { id: uid, nome: data.nome || "Giocatore", uid, capitanoGiocatore: null };
+      state.partecipanti.push(part);
+    } else if (data.nome && !part._adminNome) {
+      part.nome = data.nome;
+    }
+    if (data.rosa && typeof data.rosa === "object") {
+      state.rose[part.id] = data.rosa;
+    }
+    if (data.capitano !== undefined) {
+      part.capitanoGiocatore = data.capitano || null;
+    }
+  }
+}
+
+// Scrive la propria iscrizione/rosa su Firebase (nodo self-service)
+async function _saveMyPlayerRose(patch) {
+  if (!currentUser || !currentLegaId || !window._db || !window._set || !window._ref) return false;
+  const uid = currentUser.uid;
+  const nomeDefault = currentUser.displayName || currentUser.email?.split('@')[0] || "Giocatore";
+  const existing = _playerRoseState[uid] || {};
+  const payload = {
+    nome:     existing.nome || nomeDefault,
+    joinedAt: existing.joinedAt || Date.now(),
+    rosa:     existing.rosa || null,
+    capitano: existing.capitano ?? null,
+    nascosta: existing.nascosta ?? false,
+    ...patch,
+    updatedAt: Date.now()
+  };
+  try {
+    await window._set(window._ref(window._db, `leghe/${currentLegaId}/playerRose/${uid}`), payload);
+    _playerRoseState[uid] = payload;
+    mergePlayerRoseIntoState();
+    return true;
+  } catch(e) { console.warn("_saveMyPlayerRose:", e); return false; }
+}
+
+// Registra l'utente come membro della lega al primo ingresso (se non già presente)
+async function _ensureMyMembership() {
+  if (!currentUser || !currentLegaId || !window._db || !window._onVal || !window._ref) return;
+  const uid = currentUser.uid;
+  // Se l'admin mi ha già aggiunto come partecipante per uid, non serve
+  if (state.partecipanti?.find(p => p.uid === uid)) return;
+  try {
+    const snap = await new Promise((res, rej) => {
+      try { window._onVal(window._ref(window._db, `leghe/${currentLegaId}/playerRose/${uid}`), res, { onlyOnce: true }); }
+      catch(e) { rej(e); }
+    });
+    if (snap.exists()) return; // già iscritto: non sovrascrivere la rosa esistente
+    const nome = currentUser.displayName || currentUser.email?.split('@')[0] || "Giocatore";
+    await window._set(window._ref(window._db, `leghe/${currentLegaId}/playerRose/${uid}`), {
+      nome, joinedAt: Date.now(), rosa: null, capitano: null, updatedAt: Date.now()
+    });
+  } catch(e) { console.warn("_ensureMyMembership:", e); }
+}
+
 // Ritorna l'id della finestra attualmente aperta (1|2|3) o null
 function getCurrentFinestraAperta() {
   const now = Date.now();
@@ -1717,10 +2204,12 @@ function getEffectiveRosa(partId, gId) {
   let rosa = JSON.parse(JSON.stringify(base));
   const giornataNum = Number(gId);
   const allSost = getSostEffective(partId);
+  const capitano = state.partecipanti?.find(p => p.id === partId)?.capitanoGiocatore || null;
   for (const [fIdStr, sosts] of Object.entries(allSost)) {
     const fId = Number(fIdStr);
     if (giornataNum <= fId) continue; // finestra N vale da giornata N+1
     for (const s of (sosts || [])) {
+      if (capitano && s.outNome === capitano) continue; // il capitano non può essere sostituito
       const arr = rosa[s.ruolo];
       if (!arr) continue;
       const idx = arr.findIndex(g => g.nome === s.outNome && g.nazione === s.outNazione);
@@ -1737,11 +2226,12 @@ function subscribePlayerSostituzioni(legaId) {
   const path = window._ref(window._db, `leghe/${legaId}/playerSostituzioni`);
   _playerSostUnsubscribe = window._onVal(path, snap => {
     _playerSostState = snap.val() || {};
-    // Re-render se siamo nella pagina classifica o giornata
+    // Re-render se siamo nella pagina classifica, giornata, squadra o stats
     const activePage = document.querySelector(".page.active")?.id;
     if (activePage === "page-classifica") renderClassifica();
     if (activePage === "page-giornata")   renderGiornata();
     if (activePage === "page-squadra")    renderSostSelfService();
+    if (activePage === "page-stats")      renderStats();
   });
 }
 
@@ -1946,10 +2436,12 @@ function populateSostOut(ruoloSel) {
   const rosa   = state.rose[pid];
   if (!rosa || !ruolo) return;
 
+  const capitanoNomeAdmin = state.partecipanti?.find(p => p.id === pid)?.capitanoGiocatore || null;
   outSel.innerHTML = `<option value="">– Seleziona –</option>` +
-    (rosa[ruolo] || []).map(g =>
-      `<option value="${g.nome}" data-naz="${g.nazione}">${g.nome} (${g.nazione})</option>`
-    ).join("");
+    (rosa[ruolo] || [])
+      .filter(g => g.nome !== capitanoNomeAdmin)  // il capitano non può essere sostituito
+      .map(g => `<option value="${g.nome}" data-naz="${g.nazione}">${g.nome} (${g.nazione})</option>`)
+      .join("");
   inSel.innerHTML = `<option value="">– prima seleziona OUT –</option>`;
 
   // reset nuovo box
@@ -2486,6 +2978,8 @@ function renderHomeCreateForm() {
 function exitLega() {
   currentLegaId = null; currentLegaMeta = null;
   state = defaultLegaState();
+  if (_playerRoseUnsubscribe) { _playerRoseUnsubscribe(); _playerRoseUnsubscribe = null; }
+  _playerRoseState = {};
   adminUnlocked = false; votiUnlocked = false; superadminUnlocked = false;
   aggiornaTabAdmin();
   localStorage.removeItem("fm_lastLega"); localStorage.removeItem("fm_lastLegaMeta");
@@ -2621,6 +3115,7 @@ function renderSuperadminPage() {
         </div>
         <button class="btn-primary" id="btnSuperCaricaGiocatori" disabled>⬆️ Carica nel Database</button>
         <button class="btn-sec" id="btnSuperSvuotaGiocatori" style="margin-left:8px;color:var(--red);border-color:var(--red)">🗑 Svuota Database</button>
+        <button class="btn-sec" id="btnSuperFixNazioni" style="margin-left:8px">🔧 Fix nomi nazioni</button>
         <p class="parse-result" id="superGiocatoriResult" style="margin-top:10px"></p>
         <div id="superGiocatoriPreview" style="margin-top:12px"></div>
       </div>
@@ -2825,6 +3320,23 @@ function renderSuperadminPage() {
     document.getElementById("btnSuperCaricaGiocatori").disabled = true;
     _giocatoriParsed = null;
     toast("Database giocatori svuotato.");
+  });
+
+  document.getElementById("btnSuperFixNazioni")?.addEventListener("click", async () => {
+    const resEl = document.getElementById("superGiocatoriResult");
+    const gs = globalState.giocatoriSquadra || {};
+    const aliasKeys = Object.keys(NAZIONE_ALIASES).filter(a => gs[a]);
+    if (!aliasKeys.length) {
+      resEl.style.color = "var(--text2)";
+      resEl.textContent = "✅ Nessun alias da correggere nel database.";
+      return;
+    }
+    normalizeGiocatoriSquadra(gs);
+    globalState.giocatoriSquadra = gs;
+    saveGlobalState();
+    resEl.style.color = "var(--green)";
+    resEl.textContent = "✅ Corretti: " + aliasKeys.join(", ") + " → nomi canonici.";
+    toast("Fix nomi nazioni completato!");
   });
 
   // Mostra stato attuale del database
@@ -3103,7 +3615,7 @@ function renderSuperVotiTable() {
     if (!globalState.voti[naz][gId][nome].flags) globalState.voti[naz][gId][nome].flags = {};
   }
   const rows = giocatori.map(g => {
-    const entry = savedVoti[g.nome] || {};
+    const entry = savedVoti[safeKey(g.nome)] || {};
     const isSV = !!entry.sv; const v = entry.v !== undefined ? entry.v : "";
     const flags = entry.flags || {}; const bns = calcFlagsBonus(flags, g.ruolo);
     const tot = isSV ? 0 : (parseFloat(v) || 0) + bns;
@@ -3111,10 +3623,10 @@ function renderSuperVotiTable() {
     const fd = getFlagsForRuolo(g.ruolo);
     const fh = fd.map(f => {
       const val = flags[f.key];
-      if (f.multi) { const cnt = val || 0; return `<span class="flag-multi-wrap ${f.cls}${cnt > 0 ? " active" : ""}" data-flag="${f.key}" data-nome="${g.nome}"><button class="flag-multi-dec" data-flag="${f.key}" data-nome="${g.nome}" ${cnt === 0 ? "disabled" : ""}>−</button><span class="flag-multi-label">${f.label.split(" ")[0]} <span class="flag-multi-count">${cnt}</span></span><button class="flag-multi-inc" data-flag="${f.key}" data-nome="${g.nome}">+</button></span>`; }
-      return `<button class="flag-btn ${f.cls}${val ? " active" : ""}" data-flag="${f.key}" data-multi="false" data-nome="${g.nome}">${f.label}</button>`;
+      if (f.multi) { const cnt = val || 0; return `<span class="flag-multi-wrap ${f.cls}${cnt > 0 ? " active" : ""}" data-flag="${f.key}" data-nome="${safeKey(g.nome)}"><button class="flag-multi-dec" data-flag="${f.key}" data-nome="${safeKey(g.nome)}" ${cnt === 0 ? "disabled" : ""}>−</button><span class="flag-multi-label">${f.label.split(" ")[0]} <span class="flag-multi-count">${cnt}</span></span><button class="flag-multi-inc" data-flag="${f.key}" data-nome="${safeKey(g.nome)}">+</button></span>`; }
+      return `<button class="flag-btn ${f.cls}${val ? " active" : ""}" data-flag="${f.key}" data-multi="false" data-nome="${safeKey(g.nome)}">${f.label}</button>`;
     }).join("");
-    return `<tr data-nome="${g.nome}" data-ruolo="${g.ruolo}"><td><span class="ruolo-badge ruolo-${g.ruolo}">${g.ruolo}</span></td><td style="font-weight:600">${fromSofa ? '<span title="Voto Sofascore" style="font-size:10px;margin-right:4px">🔴</span>' : ""}${g.nome}</td><td class="center"><input type="number" class="inp-v" data-nome="${g.nome}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV ? "disabled style='opacity:.4'" : ""}><button class="sv-btn${isSV ? " active" : ""}" data-nome="${g.nome}">SV</button></td><td><div class="flags-wrap">${fh}</div></td><td class="center"><span class="totale-voto-cell${tot < 0 ? " totale-voto-neg" : ""}" id="svtot_${safeId(g.nome)}">${isSV ? "SV" : v !== "" ? tot.toFixed(1) : "–"}</span></td><td class="center"><button class="btn-icon" data-svdel="${g.nome}" style="color:var(--orange)">✕</button></td></tr>`;
+    return `<tr data-nome="${safeKey(g.nome)}" data-ruolo="${g.ruolo}"><td><span class="ruolo-badge ruolo-${g.ruolo}">${g.ruolo}</span></td><td style="font-weight:600">${fromSofa ? '<span title="Voto Sofascore" style="font-size:10px;margin-right:4px">🔴</span>' : ""}${g.nome}</td><td class="center"><input type="number" class="inp-v" data-nome="${safeKey(g.nome)}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV ? "disabled style='opacity:.4'" : ""}><button class="sv-btn${isSV ? " active" : ""}" data-nome="${safeKey(g.nome)}">SV</button></td><td><div class="flags-wrap">${fh}</div></td><td class="center"><span class="totale-voto-cell${tot < 0 ? " totale-voto-neg" : ""}" id="svtot_${safeId(g.nome)}">${isSV ? "SV" : v !== "" ? tot.toFixed(1) : "–"}</span></td><td class="center"><button class="btn-icon" data-svdel="${safeKey(g.nome)}" style="color:var(--orange)">✕</button></td></tr>`;
   }).join("");
   wrap.innerHTML = `<table class="voti-table"><thead><tr><th>R.</th><th>Giocatore</th><th class="center">Voto</th><th>Bonus/Malus</th><th class="center">Tot</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
   function updTot(row) {
@@ -3275,6 +3787,8 @@ function entraInLega(legaId, legaState, legaMeta) {
   if (currentUser) addLegaToUser(currentUser.uid, legaId, legaMeta?.nome || legaId);
   listenGlobal(); listenLega(legaId);
   subscribePlayerSostituzioni(legaId);
+  subscribePlayerRose(legaId);
+  if (currentUser) _ensureMyMembership();
   navigate("home");
   initPushBtn();
 }
@@ -3282,6 +3796,8 @@ function entraInLega(legaId, legaState, legaMeta) {
 function exitLega() {
   currentLegaId = null; currentLegaMeta = null;
   state = defaultLegaState();
+  if (_playerRoseUnsubscribe) { _playerRoseUnsubscribe(); _playerRoseUnsubscribe = null; }
+  _playerRoseState = {};
   adminUnlocked = false; votiUnlocked = false; superadminUnlocked = false;
   aggiornaTabAdmin();
   localStorage.removeItem("fm_lastLega"); localStorage.removeItem("fm_lastLegaMeta");
@@ -3601,11 +4117,14 @@ function checkUrlLega() {
 
 
 // ── SUPERADMIN MODAL ──
-document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("btnNavSuperadmin")?.addEventListener("click", () => {
+// Accesso via scorciatoia nascosta: Ctrl+Shift+S
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && e.shiftKey && e.key === "S") {
     document.getElementById("superadminModal").style.display = "flex";
     setTimeout(() => document.getElementById("superModalPwd")?.focus(), 50);
-  });
+  }
+});
+document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnSuperModalSubmit")?.addEventListener("click", async () => {
     const val = document.getElementById("superModalPwd").value;
     const hash = await sha256(val);
@@ -3833,9 +4352,13 @@ function _renderGiocTabellone() {
 const ROSA_REQUISITI = { P:6, D:15, C:15, A:12 };
 const ROSA_TOTALE    = 48; // 6+15+15+12
 const DEADLINE_ISO   = "2026-06-11T19:00:00Z"; // 11 giugno ore 21 CEST = 19 UTC
+const FINALE_ISO     = "2026-07-20T05:00:00Z"; // 20 luglio ore 07 CEST — dopo la finale del 19/07
 
 function isDeadlinePassata() {
   return Date.now() >= new Date(DEADLINE_ISO).getTime();
+}
+function isFinalePassata() {
+  return Date.now() >= new Date(FINALE_ISO).getTime();
 }
 
 // Stato locale del costruttore (non salvato finché non si preme Salva)
@@ -3906,7 +4429,8 @@ function renderSquadraPage() {
         ${deadline
           ? `<span style="color:var(--red);font-size:13px">⏱ Deadline scaduta – la squadra non è più modificabile.</span>`
           : `<button class="btn-primary" id="btnSalvaSquadra" disabled>💾 Salva Squadra</button>
-             <button class="btn-sec" id="btnResetBozza">↺ Ripristina salvata</button>`
+             <button class="btn-sec" id="btnResetBozza">↺ Ripristina salvata</button>
+             <span id="squadraPrivacySlot"></span>`
         }
       </div>
     </div>
@@ -3957,6 +4481,28 @@ function renderSquadraPage() {
   _renderSquadraUI();
   _bindSquadraEvents(deadline);
   if (deadline) renderSostSelfService();
+  else _renderRosaPrivacyToggle();
+}
+
+// Toggle "nascondi la mia rosa agli altri" (visibile solo se ho una rosa salvata)
+function _renderRosaPrivacyToggle() {
+  const el = document.getElementById("squadraPrivacySlot");
+  if (!el || !currentUser) return;
+  const mine = _playerRoseState[currentUser.uid];
+  const hasRosa = mine?.rosa && Object.values(mine.rosa).some(a => Array.isArray(a) && a.length);
+  if (!hasRosa) { el.innerHTML = ""; return; }
+  const nascosta = !!mine.nascosta;
+  el.innerHTML = `<button class="btn-sec" id="btnToggleNascondi" style="font-size:13px" title="${nascosta ? 'La tua rosa è nascosta agli altri' : 'Nascondi la tua rosa agli altri fino al calcio d\'inizio'}">
+    ${nascosta ? "👁 Visibile" : "🙈 Nascondi"}
+  </button>`;
+  document.getElementById("btnToggleNascondi")?.addEventListener("click", async () => {
+    const btn = document.getElementById("btnToggleNascondi");
+    if (btn) btn.disabled = true;
+    const ok = await _saveMyPlayerRose({ nascosta: !nascosta });
+    if (ok) { toast(nascosta ? "✅ Rosa ora visibile agli altri" : "🔒 Rosa nascosta agli altri fino all'11 giugno"); }
+    else if (btn) btn.disabled = false;
+    _renderRosaPrivacyToggle();
+  });
 }
 
 function _getMyPartId() {
@@ -4093,9 +4639,12 @@ function renderSostSelfService() {
   }
 }
 
-function _buildOutOptions(ruolo, rosaBase) {
+function _buildOutOptions(ruolo, rosaBase, capitanoNome) {
   const arr = rosaBase[ruolo] || [];
-  return arr.map(g => `<option value="${g.nome}|${g.nazione}">${g.nome} (${g.nazione})</option>`).join('');
+  return arr
+    .filter(g => g.nome !== capitanoNome)  // il capitano non può essere sostituito
+    .map(g => `<option value="${g.nome}|${g.nazione}">${g.nome} (${g.nazione})</option>`)
+    .join('');
 }
 
 function _buildInOptions(ruolo, nazione, rosaBase) {
@@ -4119,8 +4668,11 @@ function _bindSostForm(partId, uid, finestraId, rosaBase) {
   const btnSalva = document.getElementById("btnSalvaSost");
   if (!selRuolo || !selOut || !selIn || !btnSalva) return;
 
+  const part = state.partecipanti?.find(p => p.id === partId);
+  const capitanoNome = part?.capitanoGiocatore || null;
+
   const aggiornaOut = () => {
-    selOut.innerHTML = `<option value="">– seleziona –</option>` + _buildOutOptions(selRuolo.value, rosaBase);
+    selOut.innerHTML = `<option value="">– seleziona –</option>` + _buildOutOptions(selRuolo.value, rosaBase, capitanoNome);
     selIn.innerHTML  = `<option value="">– seleziona –</option>`;
     selIn.disabled   = true;
     btnSalva.disabled = true;
@@ -4144,6 +4696,7 @@ function _bindSostForm(partId, uid, finestraId, rosaBase) {
     const [outNome, outNazione] = (selOut.value || "").split("|");
     const inNome = selIn.value;
     if (!ruolo || !outNome || !outNazione || !inNome) { toast("Compila tutti i campi!", true); return; }
+    if (capitanoNome && outNome === capitanoNome) { toast("Non puoi sostituire il capitano!", true); return; }
     await _saveSostSelfService(uid, finestraId, { outNome, outNazione, ruolo, inNome, inNazione: outNazione });
   });
 }
@@ -4502,22 +5055,18 @@ async function _salvaSquadra() {
   }
   if (conflitto) { toast(conflitto, true); return; }
 
-  // Trova o crea il partecipante associato all'utente
-  let partId = _getMyPartId();
-  const nome = currentUser.displayName || currentUser.email?.split('@')[0] || "Giocatore";
-  if (!partId) {
-    // Crea partecipante
-    partId = currentUser.uid;
-    if (!Array.isArray(state.partecipanti)) state.partecipanti = [];
-    state.partecipanti.push({ id: partId, nome, uid: currentUser.uid, capitanoGiocatore: null });
-  }
+  if (!currentUser) { toast("Devi accedere per salvare la squadra.", true); return; }
 
-  state.rose[partId] = JSON.parse(JSON.stringify(bozza));
-  // Salva capitano
-  const part = state.partecipanti.find(p => p.id === partId);
-  if (part) part.capitanoGiocatore = _squadraBozzaCap ? _squadraBozzaCap.nome : null;
-  syncGiocatori();
-  saveState();
+  // Salva la rosa nel nodo self-service (scrivibile dall'utente stesso).
+  // L'admin NON deve fare nulla: il merge mostrerà subito il partecipante.
+  const capitanoNome = _squadraBozzaCap ? _squadraBozzaCap.nome : null;
+  const ok = await _saveMyPlayerRose({
+    rosa: JSON.parse(JSON.stringify(bozza)),
+    capitano: capitanoNome
+  });
+  if (!ok) { toast("Errore nel salvataggio. Riprova.", true); return; }
+
+  renderPage(currentPage());
   toast("✅ Squadra salvata!");
   // Aggiorna bottone salva
   const btn = document.getElementById("btnSalvaSquadra");

@@ -34,7 +34,7 @@ const MATCHES = {
     { eventId: "15186773", home: "Iraq",             away: "Norvegia",        kickoff: "2026-06-16T22:00:00Z" },
     { eventId: "15186854", home: "Argentina",        away: "Algeria",         kickoff: "2026-06-17T01:00:00Z" },
     { eventId: "15186751", home: "Austria",          away: "Giordania",       kickoff: "2026-06-17T04:00:00Z" },
-    { eventId: "15186709", home: "Portogallo",       away: "Congo",           kickoff: "2026-06-17T17:00:00Z" },
+    { eventId: "15186709", home: "Portogallo",       away: "RD Congo",           kickoff: "2026-06-17T17:00:00Z" },
     { eventId: "15186504", home: "Inghilterra",      away: "Croazia",         kickoff: "2026-06-17T20:00:00Z" },
     { eventId: "15186687", home: "Ghana",            away: "Panama",          kickoff: "2026-06-17T23:00:00Z" },
     { eventId: "15186722", home: "Uzbekistan",       away: "Colombia",        kickoff: "2026-06-18T02:00:00Z" },
@@ -65,7 +65,7 @@ const MATCHES = {
     { eventId: "15186858", home: "Portogallo",       away: "Uzbekistan",      kickoff: "2026-06-23T17:00:00Z" },
     { eventId: "15186672", home: "Inghilterra",      away: "Ghana",           kickoff: "2026-06-23T20:00:00Z" },
     { eventId: "15186520", home: "Panama",           away: "Croazia",         kickoff: "2026-06-23T23:00:00Z" },
-    { eventId: "15186713", home: "Colombia",         away: "Congo",           kickoff: "2026-06-24T02:00:00Z" },
+    { eventId: "15186713", home: "Colombia",         away: "RD Congo",           kickoff: "2026-06-24T02:00:00Z" },
   ],
 
   // ── GIRONE 3 ─────────────────────────────────────────────
@@ -91,7 +91,7 @@ const MATCHES = {
     { eventId: "15186624", home: "Croazia",          away: "Ghana",           kickoff: "2026-06-27T21:00:00Z" },
     { eventId: "15186676", home: "Panama",           away: "Inghilterra",     kickoff: "2026-06-27T21:00:00Z" },
     { eventId: "15186696", home: "Colombia",         away: "Portogallo",      kickoff: "2026-06-27T23:30:00Z" },
-    { eventId: "15186717", home: "Congo",            away: "Uzbekistan",      kickoff: "2026-06-27T23:30:00Z" },
+    { eventId: "15186717", home: "RD Congo",            away: "Uzbekistan",      kickoff: "2026-06-27T23:30:00Z" },
     { eventId: "15186747", home: "Algeria",          away: "Austria",         kickoff: "2026-06-28T02:00:00Z" },
     { eventId: "15186734", home: "Giordania",        away: "Argentina",       kickoff: "2026-06-28T02:00:00Z" },
   ],
@@ -106,8 +106,8 @@ const MATCHES = {
 
 // Fasi eliminatorie hanno supplementari possibili → finestra più lunga
 const GIORNATE_ELIMINATORIE = new Set(["4","5","6","7","8"]);
-const FINESTRA_GIRONI_MS    = 120 * 60 * 1000; // 120 min
-const FINESTRA_ELIM_MS      = 165 * 60 * 1000; // 165 min (supplementari inclusi)
+const FINESTRA_GIRONI_MS    = 135 * 60 * 1000; // 135 min (2h15m)
+const FINESTRA_ELIM_MS      = 150 * 60 * 1000; // 150 min (2h30m — copre ET, si ferma prima dei rigori)
 const POLLING_INTERVAL_MS   =   5 * 60 * 1000; // polling ogni 5 min
 
 // ── FIREBASE ADMIN INIT ────────────────────────────────────
@@ -150,6 +150,118 @@ async function shouldPoll(db, eventId, nowMs) {
     return true;
   }
   return false;
+}
+
+// Verifica se la partita è già stata congelata (rigori rilevati)
+async function isMatchFrozen(db, eventId) {
+  const snap = await db.ref(`pollerState/${eventId}/frozen`).once("value");
+  return snap.val() === true;
+}
+
+// Congela la partita: nessun ulteriore aggiornamento dei voti
+async function freezeMatch(db, eventId) {
+  await db.ref(`pollerState/${eventId}/frozen`).set(true);
+  console.log(`[poller] 🔒 Partita ${eventId} congelata — rigori rilevati`);
+}
+
+// Rileva se la lotteria dei rigori è iniziata dagli incident di SofaScore
+function detectShootout(incidents) {
+  const incList = incidents?.incidents || [];
+  for (const inc of incList) {
+    // SofaScore usa incidentClass "shootout" o period "penalties"/"shootout" per i tiri
+    if (inc.incidentClass === "shootout")       return true;
+    if (inc.incidentClass === "penaltyShootout") return true;
+    if (inc.period === "shootout")              return true;
+    if (inc.period === "penalties")             return true;
+    // Fallback: incidentType "penaltyShootout"
+    if (inc.incidentType === "penaltyShootout") return true;
+  }
+  return false;
+}
+
+// ── NAME NORMALISATION ─────────────────────────────────────
+// Normalizza rimuovendo accenti e punteggiatura ma mantenendo gli spazi.
+// Es. "A. González" → "a gonzalez",  "Armando González" → "armando gonzalez"
+function normalizeName(name) {
+  return String(name)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Ritorna l'ultima parola significativa (>1 char) come proxy del cognome.
+// "a gonzalez" → "gonzalez",  "armando gonzalez" → "gonzalez",  "chavez" → "chavez"
+function lastName(normalized) {
+  const words = normalized.split(" ").filter(w => w.length > 1);
+  return words[words.length - 1] || normalized;
+}
+
+// Costruisce un indice { nazione: { normalizedName → dbName } } da giocatoriSquadra
+async function loadPlayerIndex(db) {
+  const snap = await db.ref("global/giocatoriSquadra").once("value");
+  const squadre = snap.val() || {};
+  const index = {};
+  for (const [nazione, players] of Object.entries(squadre)) {
+    index[nazione] = {};
+    const arr = Array.isArray(players) ? players : Object.values(players);
+    for (const p of arr) {
+      if (p?.nome) index[nazione][normalizeName(p.nome)] = p.nome;
+    }
+  }
+  return index;
+}
+
+// Carica la mappa manuale: { nazione: { nomeSofaScore → nomeDB } }
+// Editabile dal superadmin su Firebase: global/playerAliases/{nazione}/{nomeSofaScore}
+async function loadPlayerAliases(db) {
+  const snap = await db.ref("global/playerAliases").once("value");
+  return snap.val() || {};
+}
+
+// Risolve un nome SofaScore nel corrispondente nome nel nostro DB.
+// Strategia (in ordine di priorità):
+//   0) Alias manuale in Firebase (global/playerAliases) — priorità assoluta
+//   1) Match esatto normalizzato
+//   2) Match su cognome — ultima parola significativa (gestisce "A. Gonzalez" ↔ "Armando González")
+//   3) Word-set match — stesse parole in ordine diverso (gestisce "Son Heung-min" ↔ "Heung-min Son")
+//   4) Contenimento senza spazi come fallback
+function resolvePlayerName(sofaName, nationIndex, nationAliases) {
+  // 0) Alias manuale (esatto, case-sensitive come scritto dal superadmin)
+  if (nationAliases?.[sofaName]) return nationAliases[sofaName];
+
+  if (!nationIndex) return sofaName;
+  const norm     = normalizeName(sofaName);
+  const sofaLast = lastName(norm);
+  const sofaWords = norm.split(" ").filter(w => w.length > 1);
+
+  // 1) Exact normalized match
+  if (nationIndex[norm]) return nationIndex[norm];
+
+  // 2) Last-name match (gestisce "A. Gonzalez" ↔ "Armando González")
+  for (const [normDb, dbName] of Object.entries(nationIndex)) {
+    if (lastName(normDb) === sofaLast && sofaLast.length >= 4) return dbName;
+  }
+
+  // 3) Word-set match (gestisce nomi con ordine invertito, es. "Son Heung-min" ↔ "Heung-min Son")
+  if (sofaWords.length >= 2) {
+    const sofaSet = new Set(sofaWords);
+    for (const [normDb, dbName] of Object.entries(nationIndex)) {
+      const dbWords = normDb.split(" ").filter(w => w.length > 1);
+      if (dbWords.length === sofaWords.length && dbWords.every(w => sofaSet.has(w))) return dbName;
+    }
+  }
+
+  // 4) Containment fallback
+  const normFlat = norm.replace(/ /g, "");
+  for (const [normDb, dbName] of Object.entries(nationIndex)) {
+    const dbFlat = normDb.replace(/ /g, "");
+    if (dbFlat.length >= 4 && (normFlat.includes(dbFlat) || dbFlat.includes(normFlat))) return dbName;
+  }
+
+  return sofaName;
 }
 
 function mapPosition(pos) {
@@ -257,7 +369,7 @@ function extractFlags(stats, ruolo, goalsAgainst, goalsAgainstPenalty, cardInfo)
   return flags;
 }
 
-async function parseLineups(lineups, incidents, match) {
+async function parseLineups(lineups, incidents, match, playerIndex, playerAliases) {
   const result = {};
   const { cards, penaltyScored } = parseCardsFromIncidents(incidents);
 
@@ -289,32 +401,41 @@ async function parseLineups(lineups, incidents, match) {
     }
 
     for (const entry of players) {
-      const p      = entry.player;
-      const stats  = entry.statistics;
-      const ruolo  = mapPosition(entry.position || p.position);
-      const rating = stats?.rating ? Math.round(parseFloat(stats.rating) * 10) / 10 : null;
-      const sv     = entry.substitute === true && !(stats?.minutesPlayed > 0);
-      const flags  = extractFlags(stats, ruolo, goalsAgainst, penaltyAgainst, cards[p.name]);
+      const p            = entry.player;
+      const stats        = entry.statistics;
+      const ruolo        = mapPosition(entry.position || p.position);
+      const rating       = stats?.rating ? Math.round(parseFloat(stats.rating) * 100) / 100 : null;
+      const sv           = entry.substitute === true && !(stats?.minutesPlayed > 0);
+      const flags        = extractFlags(stats, ruolo, goalsAgainst, penaltyAgainst, cards[p.name]);
+      const resolvedName = resolvePlayerName(p.name, playerIndex?.[nazione], playerAliases?.[nazione]);
+
+      if (resolvedName !== p.name) {
+        console.log(`[poller] 🔤 nome risolto: "${p.name}" → "${resolvedName}"`);
+      } else if (!playerIndex?.[nazione]?.[normalizeName(p.name)]) {
+        console.log(`[poller] ⚠️ nome non trovato nel DB: "${p.name}" (${nazione})`);
+      }
 
       if (Object.keys(flags).length > 0) {
-        console.log(`[poller] flags ${p.name} (${ruolo}): ${JSON.stringify(flags)}`);
+        console.log(`[poller] flags ${resolvedName} (${ruolo}): ${JSON.stringify(flags)}`);
       }
 
       if (sv) {
-        result[nazione][p.name] = { sv: true, flags, source: "sofascore" };
+        result[nazione][resolvedName] = { sv: true, flags, source: "sofascore" };
       } else if (rating !== null) {
-        result[nazione][p.name] = { v: rating, sv: false, flags, source: "sofascore" };
+        result[nazione][resolvedName] = { v: rating, sv: false, flags, source: "sofascore" };
       }
     }
   }
   return result;
 }
 
+function safeKey(s) { return String(s).replace(/[.#$[\]]/g, "_"); }
+
 async function writeVoti(db, giornata, votiNuovi) {
   const writes = [];
   for (const [nazione, giocatori] of Object.entries(votiNuovi)) {
     for (const [nome, dati] of Object.entries(giocatori)) {
-      const ref  = db.ref(`global/voti/${nazione}/${giornata}/${nome}`);
+      const ref  = db.ref(`global/voti/${nazione}/${giornata}/${safeKey(nome)}`);
       const snap = await ref.once("value");
       const existing = snap.val() || {};
       // Preserva flags solo se modificati manualmente dal superadmin
@@ -351,8 +472,24 @@ exports.handler = async function () {
     return { statusCode: 500, body: "Errore Firebase" };
   }
 
+  // Indice nomi + alias manuali: usati per normalizzare i nomi SofaScore
+  let playerIndex = {}, playerAliases = {};
+  try {
+    [playerIndex, playerAliases] = await Promise.all([loadPlayerIndex(db), loadPlayerAliases(db)]);
+  } catch (err) {
+    console.warn("[poller] Impossibile caricare playerIndex/aliases:", err.message);
+  }
+
   const results = [];
   for (const match of activeMatches) {
+    // Salta se la partita è già stata congelata (rigori rilevati in precedenza)
+    const frozen = await isMatchFrozen(db, match.eventId);
+    if (frozen) {
+      console.log(`[poller] 🔒 ${match.home}-${match.away}: congelato (rigori)`);
+      results.push(`🔒 ${match.home}-${match.away}: congelato`);
+      continue;
+    }
+
     const doPoll = await shouldPoll(db, match.eventId, now);
     if (!doPoll) {
       console.log(`[poller] ⏭ Skip ${match.home}-${match.away} (polling < 5 min fa)`);
@@ -365,7 +502,16 @@ exports.handler = async function () {
         fetchRapidAPI(`/matches/get-lineups?matchId=${match.eventId}`),
         fetchRapidAPI(`/matches/get-incidents?matchId=${match.eventId}`),
       ]);
-      const voti = await parseLineups(lineups, incidents, match);
+
+      // Rileva lotteria dei rigori: se iniziata, congela e non scrivere
+      if (GIORNATE_ELIMINATORIE.has(match.giornata) && detectShootout(incidents)) {
+        await freezeMatch(db, match.eventId);
+        results.push(`⚠️ ${match.home}-${match.away}: rigori rilevati → congelato`);
+        console.log(`[poller] ⚠️ ${match.home}-${match.away}: shootout rilevato, voti NON aggiornati`);
+        continue;
+      }
+
+      const voti = await parseLineups(lineups, incidents, match, playerIndex, playerAliases);
       await writeVoti(db, match.giornata, voti);
       const nHome = Object.keys(voti[match.home] || {}).length;
       const nAway = Object.keys(voti[match.away] || {}).length;

@@ -46,6 +46,16 @@
           }
         },
 
+        // playerRose: lettura aperta a tutti i membri autenticati (serve a classifica
+        // e calcolo punteggi). La privacy pre-deadline è gestita client-side con
+        // isDeadlinePassata(). Ogni utente può scrivere solo il proprio nodo.
+        "playerRose": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+
         // Eventuali altri path sotto una lega (chat, pushSubscriptions, ecc.): solo adminUid
         "$other": {
           ".read": true,

@@ -14,6 +14,64 @@
 const https = require("https");
 const admin = require("firebase-admin");
 
+// ── TeamId noti (aggiungere man mano che vengono scoperti) ─
+// Hanno priorità sull'estrazione automatica dai lineups.
+// Formato: { "NomeNelDB": teamId }
+const KNOWN_TEAM_IDS = {
+  // Giornata 1 — 11-12 giugno
+  "Messico":         4781,
+  "Corea del Sud":   4735,
+  "Repubblica Ceca": 4714,
+  "Sudafrica":       4736,
+  "Canada":          4752,
+  "Bosnia":          4479,
+  "USA":             4724,
+  "Paraguay":        4789,
+  // Giornata 1 — 13-14 giugno
+  "Svizzera":        4699,
+  "Qatar":           4792,
+  "Brasile":         4748,
+  "Marocco":         4778,
+  "Haiti":           7229,
+  "Scozia":          4695,
+  "Turchia":         4700,
+  "Australia":       4741,
+  // Giornata 1 — 14-15 giugno
+  "Germania":        4711,
+  "Curacao":         55827,
+  "Costa d'Avorio":  4768,
+  "Ecuador":         4757,
+  "Olanda":          4705,
+  "Giappone":        4770,
+  "Svezia":          4688,
+  "Tunisia":         4729,
+  "Belgio":          4717,
+  "Egitto":          4758,
+  "Iran":            4766,
+  "Nuova Zelanda":   4784,
+  "Spagna":          4698,
+  "Capo Verde":      4753,
+  "Arabia Saudita":  4834,
+  "Uruguay":         4725,
+  // Giornata 1 — 16-18 giugno
+  "Senegal":         4739,
+  "Francia":         4481,
+  "Iraq":            4767,
+  "Norvegia":        4475,
+  "Argentina":       4819,
+  "Algeria":         4691,
+  "Austria":         4718,
+  "Giordania":       4771,
+  "Portogallo":      4704,
+  "RD Congo":        4823,
+  "Uzbekistan":      4723,
+  "Colombia":        4820,
+  "Inghilterra":     4713,
+  "Croazia":         4715,
+  "Ghana":           4764,
+  "Panama":          5164,
+};
+
 // ── Partite giornata 1 — coprono tutte e 48 le nazioni ────
 const G1_MATCHES = [
   { eventId: "15186710", home: "Messico",          away: "Sudafrica"       },
@@ -180,22 +238,26 @@ exports.handler = async function () {
     }
   }
 
-  // ── STEP 1: estrai teamId dalle lineups giornata 1 ───────
-  console.log("[normalize] Fetching lineups per estrarre teamId...");
-  const teamIdMap = {}; // { nazione → teamId }
+  // ── STEP 1: estrai teamId (da mappa nota + lineups) ──────
+  console.log("[normalize] Costruzione teamIdMap...");
+  const teamIdMap = { ...KNOWN_TEAM_IDS }; // seed con ID noti
 
-  await batchAll(G1_MATCHES, 8, async (match) => {
-    try {
-      const data = await fetchRapidAPI(`/matches/get-lineups?matchId=${match.eventId}`);
-      // SofaScore restituisce lineups.home.team.id e lineups.away.team.id
-      const homeId = data?.home?.team?.id;
-      const awayId = data?.away?.team?.id;
-      if (homeId) teamIdMap[match.home] = homeId;
-      if (awayId) teamIdMap[match.away] = awayId;
-    } catch (err) {
-      console.warn(`[normalize] Lineups non disponibili per ${match.home}-${match.away}: ${err.message}`);
-    }
-  });
+  // Integra con estrazione automatica da lineups (solo per nazioni ancora sconosciute)
+  const unknownMatches = G1_MATCHES.filter(m => !teamIdMap[m.home] || !teamIdMap[m.away]);
+  if (unknownMatches.length) {
+    console.log(`[normalize] Fetching lineups per ${unknownMatches.length} partite con nazioni sconosciute...`);
+    await batchAll(unknownMatches, 8, async (match) => {
+      try {
+        const data = await fetchRapidAPI(`/matches/get-lineups?matchId=${match.eventId}`);
+        const homeId = data?.home?.team?.id;
+        const awayId = data?.away?.team?.id;
+        if (homeId && !teamIdMap[match.home]) teamIdMap[match.home] = homeId;
+        if (awayId && !teamIdMap[match.away]) teamIdMap[match.away] = awayId;
+      } catch (err) {
+        console.warn(`[normalize] Lineups non disponibili per ${match.home}-${match.away}: ${err.message}`);
+      }
+    });
+  }
 
   const nazioniConId = Object.entries(teamIdMap);
   console.log(`[normalize] teamId estratti: ${nazioniConId.length}/48`);

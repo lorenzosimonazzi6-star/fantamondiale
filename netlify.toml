@@ -60,6 +60,6 @@
   status = 301
   force  = true
 
-# Scheduled function — gira ogni 5 minuti
+# Scheduled function — cron */5: ET detection a 5 min; live 15 min; extended 60 min (guard interna)
 [functions."scheduled-poller"]
-  schedule = "*/15 * * * *"
+  schedule = "*/5 * * * *"

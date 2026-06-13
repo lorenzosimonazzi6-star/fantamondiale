@@ -4055,13 +4055,25 @@ function checkUrlLega() {
 
 
 // ── SUPERADMIN MODAL ──
-// Accesso via scorciatoia nascosta: Ctrl+Shift+S
+// Accesso via Ctrl+Shift+S (desktop) o ?sa=1 in URL (mobile)
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.shiftKey && e.key === "S") {
     document.getElementById("superadminModal").style.display = "flex";
     setTimeout(() => document.getElementById("superModalPwd")?.focus(), 50);
   }
 });
+if (new URLSearchParams(location.search).get("sa") === "1") {
+  window.history.replaceState({}, "", location.pathname);
+  const _openSuperModal = () => {
+    document.getElementById("superadminModal").style.display = "flex";
+    setTimeout(() => document.getElementById("superModalPwd")?.focus(), 50);
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", _openSuperModal);
+  } else {
+    _openSuperModal();
+  }
+}
 document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnSuperModalSubmit")?.addEventListener("click", async () => {
     const val = document.getElementById("superModalPwd").value;

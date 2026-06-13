@@ -104,11 +104,14 @@ const MATCHES = {
   "8": [], // Finale
 };
 
-// Fasi eliminatorie hanno supplementari possibili → finestra più lunga
 const GIORNATE_ELIMINATORIE = new Set(["4","5","6","7","8"]);
-const FINESTRA_GIRONI_MS    = 135 * 60 * 1000; // 135 min (2h15m)
-const FINESTRA_ELIM_MS      = 150 * 60 * 1000; // 150 min (2h30m — copre ET, si ferma prima dei rigori)
-const POLLING_INTERVAL_MS   =   5 * 60 * 1000; // polling ogni 5 min
+const FINESTRA_GIRONI_MS    = 135 * 60 * 1000; // 2h15m — finestra attiva gironi
+const FINESTRA_ELIM_MS      = 150 * 60 * 1000; // 2h30m — finestra attiva eliminatorie (copre ET)
+const FINESTRA_EXTENDED_MS  =   7 * 60 * 60 * 1000; // 7h extra dopo fine finestra attiva
+
+const POLLING_LIVE_MS       =  15 * 60 * 1000; // 15 min — live normale (cron */5, guard a 15)
+const POLLING_ET_MS         =   5 * 60 * 1000; // 5 min  — supplementari rilevati
+const POLLING_EXTENDED_MS   =  60 * 60 * 1000; // 60 min — fase estesa post-partita
 
 // ── FIREBASE ADMIN INIT ────────────────────────────────────
 let firebaseApp;
@@ -128,24 +131,27 @@ function getFirebase() {
 function getActiveMatches(nowMs) {
   const active = [];
   for (const [gId, matches] of Object.entries(MATCHES)) {
-    const finestra = GIORNATE_ELIMINATORIE.has(gId) ? FINESTRA_ELIM_MS : FINESTRA_GIRONI_MS;
+    const finestraLive = GIORNATE_ELIMINATORIE.has(gId) ? FINESTRA_ELIM_MS : FINESTRA_GIRONI_MS;
     for (const match of matches) {
       if (!match.eventId || !match.kickoff) continue;
-      const ko  = new Date(match.kickoff).getTime();
-      const end = ko + finestra;
-      if (nowMs >= ko && nowMs <= end) {
-        active.push({ ...match, giornata: gId });
+      const ko          = new Date(match.kickoff).getTime();
+      const endLive     = ko + finestraLive;
+      const endExtended = endLive + FINESTRA_EXTENDED_MS;
+      if (nowMs >= ko && nowMs <= endLive) {
+        active.push({ ...match, giornata: gId, phase: "live" });
+      } else if (nowMs > endLive && nowMs <= endExtended) {
+        active.push({ ...match, giornata: gId, phase: "extended" });
       }
     }
   }
   return active;
 }
 
-async function shouldPoll(db, eventId, nowMs) {
+async function shouldPoll(db, eventId, nowMs, intervalMs) {
   const ref  = db.ref(`pollerState/${eventId}/lastPolled`);
   const snap = await ref.once("value");
   const lastPolled = snap.val() || 0;
-  if (nowMs - lastPolled >= POLLING_INTERVAL_MS) {
+  if (nowMs - lastPolled >= intervalMs) {
     await ref.set(nowMs);
     return true;
   }
@@ -162,6 +168,17 @@ async function isMatchFrozen(db, eventId) {
 async function freezeMatch(db, eventId) {
   await db.ref(`pollerState/${eventId}/frozen`).set(true);
   console.log(`[poller] 🔒 Partita ${eventId} congelata — rigori rilevati`);
+}
+
+// Rileva se i supplementari sono iniziati dagli incident di SofaScore
+function detectExtraTime(incidents) {
+  const incList = incidents?.incidents || [];
+  return incList.some(inc => {
+    const period = (inc.period || "").toLowerCase();
+    return period === "extra1" || period === "extra2" ||
+           period === "et1"    || period === "et2"    ||
+           period.includes("extra");
+  });
 }
 
 // Rileva se la lotteria dei rigori è iniziata dagli incident di SofaScore
@@ -505,6 +522,8 @@ exports.handler = async function () {
 
   const results = [];
   for (const match of activeMatches) {
+    const isElim = GIORNATE_ELIMINATORIE.has(match.giornata);
+
     // Salta se la partita è già stata congelata (rigori rilevati in precedenza)
     const frozen = await isMatchFrozen(db, match.eventId);
     if (frozen) {
@@ -513,9 +532,18 @@ exports.handler = async function () {
       continue;
     }
 
-    const doPoll = await shouldPoll(db, match.eventId, now);
+    // Determina intervallo di polling in base alla fase e all'eventuale ET rilevato
+    let intervalMs = POLLING_LIVE_MS;
+    if (match.phase === "extended") {
+      intervalMs = POLLING_EXTENDED_MS;
+    } else if (isElim) {
+      const etSnap = await db.ref(`pollerState/${match.eventId}/etDetected`).once("value");
+      if (etSnap.val()) intervalMs = POLLING_ET_MS;
+    }
+
+    const doPoll = await shouldPoll(db, match.eventId, now, intervalMs);
     if (!doPoll) {
-      console.log(`[poller] ⏭ Skip ${match.home}-${match.away} (polling < 5 min fa)`);
+      console.log(`[poller] ⏭ Skip ${match.home}-${match.away} (< ${intervalMs / 60000} min fa)`);
       results.push(`⏭ ${match.home}-${match.away}: skipped`);
       continue;
     }
@@ -526,20 +554,27 @@ exports.handler = async function () {
         fetchRapidAPI(`/matches/get-incidents?matchId=${match.eventId}`),
       ]);
 
-      // Rileva lotteria dei rigori: se iniziata, congela e non scrivere
-      if (GIORNATE_ELIMINATORIE.has(match.giornata) && detectShootout(incidents)) {
+      // Eliminatorie: rileva rigori → congela senza scrivere voti
+      if (isElim && detectShootout(incidents)) {
         await freezeMatch(db, match.eventId);
         results.push(`⚠️ ${match.home}-${match.away}: rigori rilevati → congelato`);
         console.log(`[poller] ⚠️ ${match.home}-${match.away}: shootout rilevato, voti NON aggiornati`);
         continue;
       }
 
+      // Eliminatorie live: rileva inizio supplementari → passa a polling 5 min
+      if (isElim && match.phase === "live" && detectExtraTime(incidents)) {
+        await db.ref(`pollerState/${match.eventId}/etDetected`).set(true);
+        console.log(`[poller] ⚡ ${match.home}-${match.away}: supplementari rilevati → polling 5 min`);
+      }
+
       const voti = await parseLineups(lineups, incidents, match, playerIndex, playerAliases);
       await writeVoti(db, match.giornata, voti);
       const nHome = Object.keys(voti[match.home] || {}).length;
       const nAway = Object.keys(voti[match.away] || {}).length;
-      results.push(`✓ ${match.home}(${nHome}) - ${match.away}(${nAway})`);
-      console.log(`[poller] ✓ ${match.home}-${match.away}: ${nHome}+${nAway} voti scritti`);
+      const phaseLabel = match.phase === "extended" ? " [ext]" : "";
+      results.push(`✓ ${match.home}(${nHome}) - ${match.away}(${nAway})${phaseLabel}`);
+      console.log(`[poller] ✓ ${match.home}-${match.away}: ${nHome}+${nAway} voti (${match.phase})`);
     } catch (err) {
       results.push(`✗ ${match.home}-${match.away}: ${err.message}`);
       console.error(`[poller] ✗ ${match.home}-${match.away}:`, err.message);

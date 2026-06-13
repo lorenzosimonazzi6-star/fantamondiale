@@ -246,8 +246,8 @@ async function loadPlayerAliases(db) {
 //   3) Word-set match — stesse parole in ordine diverso (gestisce "Son Heung-min" ↔ "Heung-min Son")
 //   4) Contenimento senza spazi come fallback
 function resolvePlayerName(sofaName, nationIndex, nationAliases) {
-  // 0) Alias manuale (esatto, case-sensitive come scritto dal superadmin)
-  if (nationAliases?.[sofaName]) return nationAliases[sofaName];
+  // 0) Alias (chiave = safeKey del nome SofaScore, per compatibilità Firebase)
+  if (nationAliases?.[safeKey(sofaName)]) return nationAliases[safeKey(sofaName)];
 
   if (!nationIndex) return sofaName;
   const norm     = normalizeName(sofaName);

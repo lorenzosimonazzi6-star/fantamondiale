@@ -136,6 +136,8 @@ function fetchRapidAPI(path) {
 }
 
 // ── Helpers di normalizzazione (stessa logica del poller) ──
+function safeKey(s) { return String(s).replace(/[.#$[\]]/g, "_"); }
+
 function normalizeName(name) {
   return String(name)
     .toLowerCase()
@@ -295,8 +297,8 @@ exports.handler = async function () {
       if (!sofaName) continue;
 
       // Già presente in playerAliases → skip
-      if (existingNation[sofaName]) {
-        report.alreadyAliased.push({ nazione, sofaName, current: existingNation[sofaName] });
+      if (existingNation[safeKey(sofaName)]) {
+        report.alreadyAliased.push({ nazione, sofaName, current: existingNation[safeKey(sofaName)] });
         continue;
       }
 
@@ -308,7 +310,7 @@ exports.handler = async function () {
       } else if (confidence === "high") {
         // Alta confidenza → scrivi alias
         if (!aliasesToWrite[nazione]) aliasesToWrite[nazione] = {};
-        aliasesToWrite[nazione][sofaName] = dbName;
+        aliasesToWrite[nazione][safeKey(sofaName)] = dbName;
         report.aliasAdded.push({ nazione, sofaName, dbName });
       } else if (confidence === "low") {
         // Ambiguo → non scrivere, segnala per revisione manuale
@@ -330,7 +332,7 @@ exports.handler = async function () {
   const writes = [];
   for (const [nazione, aliases] of Object.entries(aliasesToWrite)) {
     for (const [sofaName, dbName] of Object.entries(aliases)) {
-      writes.push(db.ref(`global/playerAliases/${nazione}/${sofaName}`).set(dbName));
+      writes.push(db.ref(`global/playerAliases/${nazione}/${safeKey(sofaName)}`).set(dbName));
     }
   }
   await Promise.all(writes);

@@ -240,9 +240,9 @@ function resolvePlayerName(sofaName, nationIndex, nationAliases) {
   // 1) Exact normalized match
   if (nationIndex[norm]) return nationIndex[norm];
 
-  // 2) Last-name match — raccoglie tutti i match poi disambigua per iniziale
-  //    Usa norm.split()[0][0] (non sofaWords) per preservare iniziali singole come "D." → "d"
-  //    Es: "D. Gomez"→"d gomez", initial "d" → Diego Gomez; "G. Gomez"→initial "g" → Gustavo Gomez
+  // 2) Last-name match — disambigua per prefisso del primo token
+  //    Gestisce: "D. Gomez"→"Diego Gomez", "Li."↔"Lisandro", "La."↔"Lautaro",
+  //    "Lautaro Martinez"→"La. Martinez" (prefix), "L. Martinez" ambiguo→alias manuale
   {
     const lnMatches = [];
     for (const [normDb, dbName] of Object.entries(nationIndex)) {
@@ -252,10 +252,17 @@ function resolvePlayerName(sofaName, nationIndex, nationAliases) {
     }
     if (lnMatches.length === 1) return lnMatches[0].dbName;
     if (lnMatches.length > 1) {
-      const sofaInitial = norm.split(" ")[0]?.[0];
-      if (sofaInitial) {
-        const byInitial = lnMatches.find(({ normDb }) => normDb.split(" ")[0]?.[0] === sofaInitial);
-        if (byInitial) return byInitial.dbName;
+      const sofaFirst = norm.split(" ")[0]; // "d", "li", "lautaro", ecc.
+      if (sofaFirst) {
+        // 2a) Exact first-word match ("li" === "li")
+        const exact = lnMatches.find(({ normDb }) => normDb.split(" ")[0] === sofaFirst);
+        if (exact) return exact.dbName;
+        // 2b) Prefix match: uno è prefisso dell'altro ("d"⊂"diego", "lautaro"⊃"la")
+        const prefixed = lnMatches.filter(({ normDb }) => {
+          const dbFirst = normDb.split(" ")[0];
+          return dbFirst.startsWith(sofaFirst) || sofaFirst.startsWith(dbFirst);
+        });
+        if (prefixed.length === 1) return prefixed[0].dbName;
       }
       return lnMatches[0].dbName;
     }

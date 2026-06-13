@@ -240,9 +240,24 @@ function resolvePlayerName(sofaName, nationIndex, nationAliases) {
   // 1) Exact normalized match
   if (nationIndex[norm]) return nationIndex[norm];
 
-  // 2) Last-name match (gestisce "A. Gonzalez" ↔ "Armando González")
-  for (const [normDb, dbName] of Object.entries(nationIndex)) {
-    if (lastName(normDb) === sofaLast && sofaLast.length >= 4) return dbName;
+  // 2) Last-name match — raccoglie tutti i match poi disambigua per iniziale
+  //    (evita che "Philip David" si mappi su "J. David" invece di "P. David")
+  {
+    const lnMatches = [];
+    for (const [normDb, dbName] of Object.entries(nationIndex)) {
+      if (lastName(normDb) === sofaLast && sofaLast.length >= 4) {
+        lnMatches.push({ normDb, dbName });
+      }
+    }
+    if (lnMatches.length === 1) return lnMatches[0].dbName;
+    if (lnMatches.length > 1) {
+      const sofaInitial = sofaWords[0]?.[0];
+      if (sofaInitial) {
+        const byInitial = lnMatches.find(({ normDb }) => normDb.split(" ")[0]?.[0] === sofaInitial);
+        if (byInitial) return byInitial.dbName;
+      }
+      return lnMatches[0].dbName;
+    }
   }
 
   // 3) Word-set match (gestisce nomi con ordine invertito, es. "Son Heung-min" ↔ "Heung-min Son")

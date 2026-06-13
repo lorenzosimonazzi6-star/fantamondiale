@@ -870,7 +870,7 @@ function buildGiornata() {
 
   function buildCard(item, i) {
     const p   = item.p;
-    const rosa = state.rose[p.id];
+    const rosa = getEffectiveRosa(p.id, gId) || state.rose[p.id];
     const cap  = p.capitanoGiocatore;
     let body = "";
 

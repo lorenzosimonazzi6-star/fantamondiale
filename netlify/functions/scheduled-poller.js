@@ -241,7 +241,8 @@ function resolvePlayerName(sofaName, nationIndex, nationAliases) {
   if (nationIndex[norm]) return nationIndex[norm];
 
   // 2) Last-name match — raccoglie tutti i match poi disambigua per iniziale
-  //    (evita che "Philip David" si mappi su "J. David" invece di "P. David")
+  //    Usa norm.split()[0][0] (non sofaWords) per preservare iniziali singole come "D." → "d"
+  //    Es: "D. Gomez"→"d gomez", initial "d" → Diego Gomez; "G. Gomez"→initial "g" → Gustavo Gomez
   {
     const lnMatches = [];
     for (const [normDb, dbName] of Object.entries(nationIndex)) {
@@ -251,7 +252,7 @@ function resolvePlayerName(sofaName, nationIndex, nationAliases) {
     }
     if (lnMatches.length === 1) return lnMatches[0].dbName;
     if (lnMatches.length > 1) {
-      const sofaInitial = sofaWords[0]?.[0];
+      const sofaInitial = norm.split(" ")[0]?.[0];
       if (sofaInitial) {
         const byInitial = lnMatches.find(({ normDb }) => normDb.split(" ")[0]?.[0] === sofaInitial);
         if (byInitial) return byInitial.dbName;

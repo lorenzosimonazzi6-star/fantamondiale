@@ -147,10 +147,11 @@ function getActiveMatches(nowMs) {
   return active;
 }
 
-async function shouldPoll(db, eventId, nowMs, intervalMs) {
+async function shouldPoll(db, eventId, nowMs, intervalMs, kickoffMs) {
   const ref  = db.ref(`pollerState/${eventId}/lastPolled`);
   const snap = await ref.once("value");
-  const lastPolled = snap.val() || 0;
+  // Se non ancora mai pollata, usa kickoff come baseline: primo poll dopo 1 intervallo dal kickoff
+  const lastPolled = snap.val() || kickoffMs;
   if (nowMs - lastPolled >= intervalMs) {
     await ref.set(nowMs);
     return true;
@@ -541,7 +542,8 @@ exports.handler = async function () {
       if (etSnap.val()) intervalMs = POLLING_ET_MS;
     }
 
-    const doPoll = await shouldPoll(db, match.eventId, now, intervalMs);
+    const kickoffMs = new Date(match.kickoff).getTime();
+    const doPoll = await shouldPoll(db, match.eventId, now, intervalMs, kickoffMs);
     if (!doPoll) {
       console.log(`[poller] ⏭ Skip ${match.home}-${match.away} (< ${intervalMs / 60000} min fa)`);
       results.push(`⏭ ${match.home}-${match.away}: skipped`);

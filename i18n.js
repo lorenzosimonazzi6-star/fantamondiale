@@ -48,7 +48,7 @@ const TRANSLATIONS = {
       keeper_title: "Portieri",
       keeper_text: "La porta inviolata conferisce un fantastico <strong>+2</strong>. Rigore parato <strong>+3</strong>. Ogni gol subito vale <strong>−1</strong>. Prenderai un portiere di una nazionale forte?",
       subs_title: "Sostituzioni",
-      subs_text: "Hai a disposizione <strong>massimo 4 sostituzioni totali</strong> da usare nelle 3 giornate dei gironi. Puoi effettuarle in qualsiasi momento durante una giornata, con al più <strong>1 cambio per ruolo per giornata</strong>. Il giocatore entrante deve avere lo <strong>stesso ruolo e la stessa nazionale</strong> di quello uscente. <strong>Il capitano non può essere sostituito.</strong><br>Le sostituzioni fatte durante la <strong>Giornata 1</strong> valgono dalla Giornata 2 in poi; quelle della <strong>Giornata 2</strong> dalla Giornata 3 in poi; quelle della <strong>Giornata 3</strong> dalla fase eliminatoria in poi. <strong>Nessun cambio è possibile dalla fase eliminatoria in avanti.</strong>",
+      subs_text: "Hai a disposizione <strong>4 sostituzioni totali</strong> (al massimo <strong>1 per ruolo</strong>) da decidere nell'arco delle <strong>3 giornate dei gironi</strong>. Il giocatore entrante deve avere lo <strong>stesso ruolo e la stessa nazionale</strong> di quello uscente. <strong>Il capitano non può essere sostituito.</strong><br>Le sostituzioni fatte durante la <strong>Giornata 1</strong> valgono dalla Giornata 2 in poi; quelle della <strong>Giornata 2</strong> dalla Giornata 3 in poi; quelle della <strong>Giornata 3</strong> dalla fase eliminatoria in poi. <strong>Nessun cambio è possibile dalla fase eliminatoria in avanti.</strong>",
       votes_title: "Voti",
       votes_text: "La redazione di riferimento per voti ed eventuali bonus e malus sarà quella di Sofascore.com; ricordo che lo standard della redazione per una prestazione \"normale\" è di 6.5."
     },
@@ -113,7 +113,7 @@ const TRANSLATIONS = {
       captains: "Capitani",
       captains_desc: "Imposta il capitano (+2 pt se voto ≥ 7, non attaccanti).",
       subs: "Sostituzioni",
-      subs_desc: "Max 4 sostituzioni totali • 1 per ruolo per finestra • stesso ruolo e stessa nazionale.",
+      subs_desc: "4 sostituzioni totali • al massimo 1 per ruolo in tutto il torneo • stesso ruolo e stessa nazionale.",
       danger: "Zona Pericolosa",
       danger_text: "Questa azione è irreversibile. La lega, tutti i partecipanti, le rose e i voti verranno eliminati definitivamente.",
       delete_league: "Elimina questa Lega"
@@ -230,7 +230,7 @@ const TRANSLATIONS = {
       keeper_title: "Goalkeepers",
       keeper_text: "A clean sheet earns a fantastic <strong>+2</strong> bonus. Penalty saved <strong>+3</strong>. Every goal conceded is <strong>−1</strong>. Will you pick a goalkeeper from a strong nation?",
       subs_title: "Substitutions",
-      subs_text: "You have <strong>up to 4 total substitutions</strong> across the 3 group stage matchdays, with at most <strong>1 change per position per matchday</strong>. The incoming player must have the <strong>same position and nationality</strong> as the outgoing one. <strong>The captain cannot be substituted.</strong><br>Substitutions made during <strong>Matchday 1</strong> take effect from Matchday 2 onwards; those made during <strong>Matchday 2</strong> from Matchday 3 onwards; those during <strong>Matchday 3</strong> from the knockout stage onwards. <strong>No changes are allowed from the knockout stage onwards.</strong>",
+      subs_text: "You have <strong>4 total substitutions</strong> (at most <strong>1 per position</strong>) to use across the <strong>3 group stage matchdays</strong>. The incoming player must have the <strong>same position and nationality</strong> as the outgoing one. <strong>The captain cannot be substituted.</strong><br>Substitutions made during <strong>Matchday 1</strong> take effect from Matchday 2 onwards; those made during <strong>Matchday 2</strong> from Matchday 3 onwards; those during <strong>Matchday 3</strong> from the knockout stage onwards. <strong>No changes are allowed from the knockout stage onwards.</strong>",
       votes_title: "Ratings",
       votes_text: "The reference source for ratings and any bonuses/penalties is Sofascore.com. The standard rating for a \"normal\" performance is 6.5."
     },
@@ -295,7 +295,7 @@ const TRANSLATIONS = {
       captains: "Captains",
       captains_desc: "Set the captain (+2 pts if rating ≥ 7, no forwards).",
       subs: "Substitutions",
-      subs_desc: "Max 4 total substitutions • 1 per position per window • same role and same nation.",
+      subs_desc: "4 total substitutions • at most 1 per position in total • same role and same nation.",
       danger: "Danger Zone",
       danger_text: "This action is irreversible. The league, all participants, squads and ratings will be permanently deleted.",
       delete_league: "Delete this League"

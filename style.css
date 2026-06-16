@@ -1056,6 +1056,11 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 .squadra-timer.urgent { border-color:#ef4444; color:#ef4444; }
 .squadra-timer.urgent strong { color:#ef4444; }
 .squadra-timer.expired { border-color:var(--text2); color:var(--text2); opacity:.7; }
+.squadra-timer.active { border-color:#22c55e; color:#16a34a; }
+.squadra-timer.active strong { color:#15803d; }
+.squadra-timer.active.urgent { border-color:#ef4444; color:#ef4444; }
+.squadra-timer.active.urgent strong { color:#ef4444; }
+.squadra-timer.upcoming { border-color:var(--accent); color:var(--accent); opacity:.85; }
 
 .squadra-progress-bar-wrap {
   display:flex; flex-wrap:wrap; align-items:center;

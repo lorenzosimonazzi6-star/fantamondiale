@@ -2081,9 +2081,9 @@ const MAX_SOST_TOTALI = 4;
 //                 close = kickoff prima partita giornata N+1 (UTC)
 // Le sostituzioni effettuate nella finestra N valgono dalla giornata N+1 in poi
 const FINESTRE_TIMING = {
-  1: { open: "2026-06-11T19:00:00Z", close: "2026-06-18T16:00:00Z", label: "Finestra G1 → G2" },
-  2: { open: "2026-06-18T16:00:00Z", close: "2026-06-24T19:00:00Z", label: "Finestra G2 → G3" },
-  3: { open: "2026-06-24T19:00:00Z", close: null,                    label: "Finestra G3 → Eliminatorie" },
+  1: { open: "2026-06-11T19:00:00Z", close: "2026-06-18T15:00:00Z", label: "Finestra 1" }, // chiude 1h prima di G2 (16:00 UTC)
+  2: { open: "2026-06-18T16:00:00Z", close: "2026-06-24T18:00:00Z", label: "Finestra 2" }, // chiude 1h prima di G3 (19:00 UTC)
+  3: { open: "2026-06-24T19:00:00Z", close: "2026-06-28T18:00:00Z",  label: "Finestra 3" }, // chiude 1h prima del primo sedicesimo (29 giugno 19:00 UTC)
 };
 
 // Stato UI locale per sostituzioni (non salvato)
@@ -5053,28 +5053,67 @@ function _startTimer() {
   const wrap = document.getElementById("squadraTimerWrap");
   if (!wrap) return;
 
-  function updateTimer() {
-    const now  = Date.now();
-    const dead = new Date(DEADLINE_ISO).getTime();
-    const diff = dead - now;
-    if (diff <= 0) {
-      wrap.innerHTML = `<div class="squadra-timer expired">⏱ Iscrizioni chiuse</div>`;
-      clearInterval(_timerInterval);
-      return;
-    }
+  const deadlineMs = new Date(DEADLINE_ISO).getTime();
+
+  function fmtDiff(diff) {
     const days  = Math.floor(diff / 86400000);
     const hours = Math.floor((diff % 86400000) / 3600000);
     const mins  = Math.floor((diff % 3600000)  / 60000);
     const secs  = Math.floor((diff % 60000)    / 1000);
-    const urgent = diff < 3600000; // < 1 ora
-    wrap.innerHTML = `<div class="squadra-timer ${urgent?'urgent':''}">
-      ⏱ Chiusura iscrizioni tra
-      ${days>0?`<strong>${days}g</strong>`:''}
-      <strong>${String(hours).padStart(2,'0')}h</strong>
-      <strong>${String(mins).padStart(2,'0')}m</strong>
-      <strong>${String(secs).padStart(2,'0')}s</strong>
-    </div>`;
+    return (days > 0 ? `<strong>${days}g</strong> ` : "") +
+      `<strong>${String(hours).padStart(2,'0')}h</strong> ` +
+      `<strong>${String(mins).padStart(2,'0')}m</strong> ` +
+      `<strong>${String(secs).padStart(2,'0')}s</strong>`;
   }
+
+  function updateTimer() {
+    const now = Date.now();
+
+    // Prima della deadline iscrizioni: countdown classico
+    if (now < deadlineMs) {
+      const diff   = deadlineMs - now;
+      const urgent = diff < 3600000;
+      wrap.innerHTML = `<div class="squadra-timer ${urgent ? 'urgent' : ''}">
+        ⏱ Chiusura iscrizioni tra ${fmtDiff(diff)}
+      </div>`;
+      return;
+    }
+
+    // Dopo la deadline: countdown finestre sostituzioni
+    const entries = Object.entries(FINESTRE_TIMING);
+    for (const [id, f] of entries) {
+      const openMs  = new Date(f.open).getTime();
+      const closeMs = f.close ? new Date(f.close).getTime() : Infinity;
+
+      if (now >= openMs && now < closeMs) {
+        // Finestra attualmente aperta
+        if (closeMs === Infinity) {
+          wrap.innerHTML = `<div class="squadra-timer active">🔓 ${f.label} aperta</div>`;
+        } else {
+          const diff   = closeMs - now;
+          const urgent = diff < 3600000;
+          wrap.innerHTML = `<div class="squadra-timer active ${urgent ? 'urgent' : ''}">
+            🔓 ${f.label} — chiude tra ${fmtDiff(diff)}
+          </div>`;
+        }
+        return;
+      }
+
+      if (now < openMs) {
+        // Prossima finestra non ancora aperta (gap tra finestre)
+        const diff = openMs - now;
+        wrap.innerHTML = `<div class="squadra-timer upcoming">
+          🔒 ${f.label} apre tra ${fmtDiff(diff)}
+        </div>`;
+        return;
+      }
+    }
+
+    // Tutte le finestre chiuse
+    wrap.innerHTML = `<div class="squadra-timer expired">🔒 Finestre di cambio chiuse</div>`;
+    clearInterval(_timerInterval);
+  }
+
   updateTimer();
   _timerInterval = setInterval(updateTimer, 1000);
 }

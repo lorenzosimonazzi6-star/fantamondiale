@@ -54,6 +54,8 @@ const TO_ADD = [
   { nazione: "Turchia",    sofaName: "Uğurcan Çakır",                dbName: "Çakır"      },
   { nazione: "Olanda",     sofaName: "Micky van de Ven",             dbName: "Van De Ven" },
   { nazione: "Capo Verde", sofaName: "Logan Costa",                  dbName: "Costa"      },
+  { nazione: "Capo Verde", sofaName: "Kevin Lenini",                 dbName: "K. Pina"    },
+  { nazione: "Arabia Saudita", sofaName: "Hassan Altambakti",        dbName: "Altambatki" },
   { nazione: "Senegal",    sofaName: "Bara Sapoko Ndiaye",           dbName: "S. Ndiaye"  },
   { nazione: "RD Congo",   sofaName: "Lionel Mpasi Nzau",            dbName: "Mpasi"      },
   { nazione: "Croazia",    sofaName: "Duje Ćaleta-Car",              dbName: "Ćaleta-Car" },

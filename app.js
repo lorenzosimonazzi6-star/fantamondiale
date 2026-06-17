@@ -859,7 +859,19 @@ function renderStats() {
       selPlayer.innerHTML = `<option value="">– Giocatore –</option>`;
       resEl.innerHTML = "";
       if (!naz) { selPlayer.disabled = true; return; }
-      const giocatori = (globalState.giocatoriSquadra[naz] || []).slice().sort((a, b) => a.nome.localeCompare(b.nome));
+      const seen = new Map();
+      for (const p of state.partecipanti) {
+        const rosa = state.rose[p.id];
+        if (!rosa) continue;
+        for (const [ruolo, arr] of Object.entries(rosa)) {
+          if (!Array.isArray(arr)) continue;
+          for (const g of arr) {
+            if (g?.nome && normalizeNazione(g.nazione || "") === normalizeNazione(naz))
+              seen.set(g.nome, ruolo);
+          }
+        }
+      }
+      const giocatori = [...seen.entries()].map(([nome, ruolo]) => ({ nome, ruolo })).sort((a, b) => a.nome.localeCompare(b.nome));
       selPlayer.innerHTML = `<option value="">– Giocatore –</option>` +
         giocatori.map(g => `<option value="${g.nome}" data-ruolo="${g.ruolo}">${g.nome}</option>`).join("");
       selPlayer.disabled = false;

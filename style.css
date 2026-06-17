@@ -1946,3 +1946,35 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
   margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
 }
 @media(max-width:600px){ .squadra-privacy-row { gap: 8px; } }
+
+/* ── POPUP PROPRIETARIO GIOCATORE (tab stats) ──────────────── */
+.stats-row-clickable { cursor: pointer; transition: background .15s; }
+.stats-row-clickable:hover { background: rgba(255,255,255,.05); border-radius: 6px; }
+
+.stats-player-popup {
+  position: absolute;
+  z-index: 600;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.5);
+  min-width: 160px; max-width: 240px;
+  display: none;
+  pointer-events: none;
+}
+.stats-player-popup.visible { display: block; pointer-events: auto; }
+.stats-popup-title {
+  font-weight: 600; font-size: 14px;
+  display: flex; align-items: center; gap: 6px;
+  margin-bottom: 8px; padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.stats-popup-naz { font-size: 11px; font-weight: 400; color: var(--text2); }
+.stats-popup-owners { display: flex; flex-direction: column; gap: 4px; }
+.stats-popup-owner {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 13px; color: var(--text);
+}
+.stats-popup-icon { font-size: 14px; }
+.stats-popup-none { color: var(--text2); font-style: italic; font-size: 13px; }

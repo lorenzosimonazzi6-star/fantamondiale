@@ -695,7 +695,7 @@ function renderStats() {
         <div class="stats-ownership-list">
           ${topPlayers.map((g, i) => {
             const pct = Math.round((g.count / totalParts) * 100);
-            return `<div class="stats-own-row">
+            return `<div class="stats-own-row stats-row-clickable" data-nome="${g.nome}" data-nazione="${g.nazione}">
               <span class="stats-own-rank">${i + 1}</span>
               <span class="stats-own-name">${g.nome}</span>
               <span class="stats-own-flag">${_ruoloIcon(g.ruolo)}</span>
@@ -752,7 +752,7 @@ function renderStats() {
             ? `<p class="hint">Nessun voto inserito ancora.</p>`
             : `<div class="stats-scorer-grid">
                 ${topScorers.map((g, i) => `
-                  <div class="stats-scorer-row">
+                  <div class="stats-scorer-row stats-row-clickable" data-nome="${g.nome}" data-nazione="${g.nazione}">
                     <span class="stats-rank-num">${i + 1}</span>
                     <span class="stats-own-flag">${_ruoloIcon(g.ruolo)}</span>
                     <span class="stats-scorer-name">${g.nome}</span>
@@ -773,7 +773,7 @@ function renderStats() {
             ? `<p class="hint">Nessun capitano con voti ancora.</p>`
             : `<div class="stats-scorer-grid">
                 ${topCapScorers.map((c, i) => `
-                  <div class="stats-scorer-row">
+                  <div class="stats-scorer-row stats-row-clickable" data-nome="${c.capNome}" data-nazione="${c.capNazione || ""}">
                     <span class="stats-rank-num">${i + 1}</span>
                     <span class="stats-own-flag">${_ruoloIcon(c.capRuolo)}</span>
                     <span class="stats-scorer-name">${c.capNome}</span>
@@ -828,6 +828,60 @@ function renderStats() {
     console.error("[renderStats] errore rendering:", e);
     wrap.innerHTML = `<p style="color:var(--accent2);padding:20px">Errore rendering statistiche: ${e.message}</p>`;
   }
+
+  // Click su una riga giocatore → mostra chi lo ha in rosa
+  wrap.querySelectorAll(".stats-row-clickable").forEach(row => {
+    row.addEventListener("click", e => {
+      e.stopPropagation();
+      _showPlayerOwnerPopup(row.dataset.nome, row.dataset.nazione, row);
+    });
+  });
+}
+
+// ── POPUP PROPRIETARIO GIOCATORE (tab stats) ─────────────────
+let _playerOwnerPopupEl = null;
+function _getPlayerOwnerPopup() {
+  if (!_playerOwnerPopupEl) {
+    _playerOwnerPopupEl = document.createElement("div");
+    _playerOwnerPopupEl.className = "stats-player-popup";
+    document.body.appendChild(_playerOwnerPopupEl);
+    document.addEventListener("click", () => _playerOwnerPopupEl.classList.remove("visible"), true);
+  }
+  return _playerOwnerPopupEl;
+}
+
+function _showPlayerOwnerPopup(nome, nazione, anchorEl) {
+  const normNaz = normalizeNazione(nazione || "");
+  const owners = [];
+  for (const p of state.partecipanti) {
+    const rosa = state.rose[p.id];
+    if (!rosa) continue;
+    for (const arr of Object.values(rosa)) {
+      if (!Array.isArray(arr)) continue;
+      if (arr.some(g => g.nome === nome && normalizeNazione(g.nazione || "") === normNaz)) {
+        owners.push(p.nome); break;
+      }
+    }
+  }
+
+  const popup = _getPlayerOwnerPopup();
+  const nazLabel = nazione ? `<span class="stats-popup-naz">${nazione}</span>` : "";
+  const ownersHtml = owners.length
+    ? owners.map(n => `<div class="stats-popup-owner"><span class="stats-popup-icon">👤</span>${n}</div>`).join("")
+    : `<div class="stats-popup-owner stats-popup-none">Nessuno lo ha in rosa</div>`;
+  popup.innerHTML = `<div class="stats-popup-title">${nome}${nazLabel}</div><div class="stats-popup-owners">${ownersHtml}</div>`;
+
+  const rect = anchorEl.getBoundingClientRect();
+  const scrollY = window.scrollY;
+  popup.style.left = rect.left + "px";
+  popup.style.top  = (rect.bottom + scrollY + 6) + "px";
+  popup.classList.add("visible");
+
+  requestAnimationFrame(() => {
+    const pw = popup.offsetWidth;
+    const vw = window.innerWidth;
+    if (rect.left + pw > vw - 8) popup.style.left = Math.max(8, vw - pw - 8) + "px";
+  });
 }
 
 // ── GIORNATA ─────────────────────────────────────────────────

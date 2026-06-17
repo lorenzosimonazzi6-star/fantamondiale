@@ -60,6 +60,6 @@
   status = 301
   force  = true
 
-# Scheduled function — cron */5: ET detection a 5 min; live 15 min; extended 60 min (guard interna)
+# Scheduled function — cron */15 per gironi; da portare a */5 per eliminatorie (ET detection)
 [functions."scheduled-poller"]
-  schedule = "*/5 * * * *"
+  schedule = "*/15 * * * *"

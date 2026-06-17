@@ -689,13 +689,23 @@ function renderStats() {
   try { wrap.innerHTML = `
     <div class="stats-grid">
 
+      <!-- Chi ha questo giocatore? -->
+      <div class="stats-card stats-card--full stats-search-card">
+        <h3 class="stats-card-title">🔍 Chi ha questo giocatore?</h3>
+        <div class="stats-search-filters">
+          <select class="stats-search-naz"><option value="">– Squadra –</option></select>
+          <select class="stats-search-player" disabled><option value="">– Giocatore –</option></select>
+        </div>
+        <div class="stats-search-result"></div>
+      </div>
+
       <!-- Giocatori più scelti -->
       <div class="stats-card stats-card--wide">
         <h3 class="stats-card-title">🏅 Giocatori più scelti</h3>
         <div class="stats-ownership-list">
           ${topPlayers.map((g, i) => {
             const pct = Math.round((g.count / totalParts) * 100);
-            return `<div class="stats-own-row stats-row-clickable" data-nome="${g.nome}" data-nazione="${g.nazione}">
+            return `<div class="stats-own-row">
               <span class="stats-own-rank">${i + 1}</span>
               <span class="stats-own-name">${g.nome}</span>
               <span class="stats-own-flag">${_ruoloIcon(g.ruolo)}</span>
@@ -752,7 +762,7 @@ function renderStats() {
             ? `<p class="hint">Nessun voto inserito ancora.</p>`
             : `<div class="stats-scorer-grid">
                 ${topScorers.map((g, i) => `
-                  <div class="stats-scorer-row stats-row-clickable" data-nome="${g.nome}" data-nazione="${g.nazione}">
+                  <div class="stats-scorer-row">
                     <span class="stats-rank-num">${i + 1}</span>
                     <span class="stats-own-flag">${_ruoloIcon(g.ruolo)}</span>
                     <span class="stats-scorer-name">${g.nome}</span>
@@ -773,7 +783,7 @@ function renderStats() {
             ? `<p class="hint">Nessun capitano con voti ancora.</p>`
             : `<div class="stats-scorer-grid">
                 ${topCapScorers.map((c, i) => `
-                  <div class="stats-scorer-row stats-row-clickable" data-nome="${c.capNome}" data-nazione="${c.capNazione || ""}">
+                  <div class="stats-scorer-row">
                     <span class="stats-rank-num">${i + 1}</span>
                     <span class="stats-own-flag">${_ruoloIcon(c.capRuolo)}</span>
                     <span class="stats-scorer-name">${c.capNome}</span>
@@ -829,59 +839,59 @@ function renderStats() {
     wrap.innerHTML = `<p style="color:var(--accent2);padding:20px">Errore rendering statistiche: ${e.message}</p>`;
   }
 
-  // Click su una riga giocatore → mostra chi lo ha in rosa
-  wrap.querySelectorAll(".stats-row-clickable").forEach(row => {
-    row.addEventListener("click", e => {
-      e.stopPropagation();
-      _showPlayerOwnerPopup(row.dataset.nome, row.dataset.nazione, row);
+  // ── Sezione ricerca proprietario ─────────────────────────────
+  const nazOpts = NAZIONALI.map(n => `<option value="${n}">${n}</option>`).join("");
+  const searchCard = wrap.querySelector(".stats-search-card");
+  if (searchCard) {
+    searchCard.querySelector(".stats-search-naz").innerHTML = `<option value="">– Squadra –</option>${nazOpts}`;
+    searchCard.querySelector(".stats-search-player").innerHTML = `<option value="">– Giocatore –</option>`;
+    searchCard.querySelector(".stats-search-player").disabled = true;
+    searchCard.querySelector(".stats-search-result").innerHTML = "";
+  }
+
+  const selNaz    = wrap.querySelector(".stats-search-naz");
+  const selPlayer = wrap.querySelector(".stats-search-player");
+  const resEl     = wrap.querySelector(".stats-search-result");
+
+  if (selNaz && selPlayer && resEl) {
+    selNaz.addEventListener("change", () => {
+      const naz = selNaz.value;
+      selPlayer.innerHTML = `<option value="">– Giocatore –</option>`;
+      resEl.innerHTML = "";
+      if (!naz) { selPlayer.disabled = true; return; }
+      const giocatori = (globalState.giocatoriSquadra[naz] || []).slice().sort((a, b) => a.nome.localeCompare(b.nome));
+      selPlayer.innerHTML = `<option value="">– Giocatore –</option>` +
+        giocatori.map(g => `<option value="${g.nome}" data-ruolo="${g.ruolo}">${g.nome}</option>`).join("");
+      selPlayer.disabled = false;
     });
-  });
-}
 
-// ── POPUP PROPRIETARIO GIOCATORE (tab stats) ─────────────────
-let _playerOwnerPopupEl = null;
-function _getPlayerOwnerPopup() {
-  if (!_playerOwnerPopupEl) {
-    _playerOwnerPopupEl = document.createElement("div");
-    _playerOwnerPopupEl.className = "stats-player-popup";
-    document.body.appendChild(_playerOwnerPopupEl);
-    document.addEventListener("click", () => _playerOwnerPopupEl.classList.remove("visible"), true);
-  }
-  return _playerOwnerPopupEl;
-}
-
-function _showPlayerOwnerPopup(nome, nazione, anchorEl) {
-  const normNaz = normalizeNazione(nazione || "");
-  const owners = [];
-  for (const p of state.partecipanti) {
-    const rosa = state.rose[p.id];
-    if (!rosa) continue;
-    for (const arr of Object.values(rosa)) {
-      if (!Array.isArray(arr)) continue;
-      if (arr.some(g => g.nome === nome && normalizeNazione(g.nazione || "") === normNaz)) {
-        owners.push(p.nome); break;
+    selPlayer.addEventListener("change", () => {
+      const nome = selPlayer.value;
+      const naz  = selNaz.value;
+      resEl.innerHTML = "";
+      if (!nome) return;
+      const normNaz = normalizeNazione(naz);
+      const owners = [];
+      for (const p of state.partecipanti) {
+        const rosa = state.rose[p.id];
+        if (!rosa) continue;
+        for (const arr of Object.values(rosa)) {
+          if (!Array.isArray(arr)) continue;
+          if (arr.some(g => g.nome === nome && normalizeNazione(g.nazione || "") === normNaz)) {
+            owners.push(p.nome); break;
+          }
+        }
       }
-    }
+      if (!owners.length) {
+        resEl.innerHTML = `<p class="hint" style="margin:12px 0 0">Nessun partecipante ha scelto questo giocatore.</p>`;
+        return;
+      }
+      resEl.innerHTML = `<table class="stats-search-table">
+        <thead><tr><th>#</th><th>Partecipante</th></tr></thead>
+        <tbody>${owners.map((n, i) => `<tr><td>${i + 1}</td><td>${n}</td></tr>`).join("")}</tbody>
+      </table>`;
+    });
   }
-
-  const popup = _getPlayerOwnerPopup();
-  const nazLabel = nazione ? `<span class="stats-popup-naz">${nazione}</span>` : "";
-  const ownersHtml = owners.length
-    ? owners.map(n => `<div class="stats-popup-owner"><span class="stats-popup-icon">👤</span>${n}</div>`).join("")
-    : `<div class="stats-popup-owner stats-popup-none">Nessuno lo ha in rosa</div>`;
-  popup.innerHTML = `<div class="stats-popup-title">${nome}${nazLabel}</div><div class="stats-popup-owners">${ownersHtml}</div>`;
-
-  const rect = anchorEl.getBoundingClientRect();
-  const scrollY = window.scrollY;
-  popup.style.left = rect.left + "px";
-  popup.style.top  = (rect.bottom + scrollY + 6) + "px";
-  popup.classList.add("visible");
-
-  requestAnimationFrame(() => {
-    const pw = popup.offsetWidth;
-    const vw = window.innerWidth;
-    if (rect.left + pw > vw - 8) popup.style.left = Math.max(8, vw - pw - 8) + "px";
-  });
 }
 
 // ── GIORNATA ─────────────────────────────────────────────────

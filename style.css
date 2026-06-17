@@ -1722,45 +1722,23 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
   .winner-title  { font-size: 26px; }
 }
 
-/* ── BANNER ANNUNCIO CONVOCAZIONI ────────────────────────── */
-.home-announce-banner {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  background: rgba(0,255,135,.07);
-  border: 1px solid rgba(0,255,135,.35);
-  border-radius: var(--radius);
-  padding: 14px 18px;
-  margin-bottom: 28px;
-}
-.home-announce-icon {
-  flex-shrink: 0;
-  width: 40px; height: 40px;
-  background: rgba(0,255,135,.12);
-  border-radius: 10px;
+/* ── AUTH LOADER ─────────────────────────────────────────── */
+.auth-loader {
+  position: fixed; inset: 0;
+  background: var(--bg);
+  z-index: 9999;
   display: flex; align-items: center; justify-content: center;
-  color: var(--accent);
+  transition: opacity .2s ease;
 }
-.home-announce-icon .material-symbols-outlined { font-size: 22px; margin: 0; }
-.home-announce-body {
-  flex: 1;
-  font-size: 14px;
-  color: var(--text2);
-  line-height: 1.5;
+.auth-loader.hidden { opacity: 0; pointer-events: none; }
+.auth-loader-ring {
+  width: 40px; height: 40px;
+  border: 3px solid rgba(255,255,255,.12);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: auth-spin .7s linear infinite;
 }
-.home-announce-body strong { color: var(--text); }
-.home-announce-close {
-  flex-shrink: 0;
-  background: none; border: none;
-  color: var(--text2); cursor: pointer;
-  font-size: 16px; padding: 4px 8px;
-  border-radius: 6px; transition: var(--trans);
-}
-.home-announce-close:hover { background: rgba(255,255,255,.08); color: var(--text); }
-@media(max-width:600px) {
-  .home-announce-banner { flex-wrap: wrap; gap: 10px; }
-  .home-announce-icon { display: none; }
-}
+@keyframes auth-spin { to { transform: rotate(360deg); } }
 
 /* ── REGOLAMENTO (tab dedicata) ───────────────────────────── */
 .home-rules-cta { text-align: center; margin-top: 28px; }

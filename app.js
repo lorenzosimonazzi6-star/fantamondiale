@@ -280,6 +280,7 @@ function currentPage() { return _currentPage; }
 
 function navigate(page){
   _currentPage=page;
+  if(currentLegaId) localStorage.setItem("fm_tab", page);
   document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
   document.querySelectorAll(".nav-btn").forEach(b=>b.classList.remove("active"));
   const el=document.getElementById("page-"+page);
@@ -3728,7 +3729,8 @@ function entraInLega(legaId, legaState, legaMeta) {
   subscribePlayerSostituzioni(legaId);
   subscribePlayerRose(legaId);
   if (currentUser) _ensureMyMembership();
-  navigate("home");
+  const savedTab = localStorage.getItem("fm_tab");
+  navigate(savedTab && savedTab !== "home" ? savedTab : "home");
   initPushBtn();
 }
 
@@ -3740,6 +3742,7 @@ function exitLega() {
   adminUnlocked = false; votiUnlocked = false; superadminUnlocked = false;
   aggiornaTabAdmin();
   localStorage.removeItem("fm_lastLega"); localStorage.removeItem("fm_lastLegaMeta");
+  localStorage.removeItem("fm_tab");
   history.pushState(null, '', location.pathname);
   const navLinks = document.querySelector(".nav-links");
   const hamburger = document.getElementById("hamburger");
@@ -4124,17 +4127,25 @@ function startApp() {
   }
 }
 
+function _hideAuthLoader() {
+  const el = document.getElementById("authLoader");
+  if (!el) return;
+  el.classList.add("hidden");
+  setTimeout(() => el.remove(), 250);
+}
+
 function initAuth() {
-  if(!window._fbAuth){startApp();return;}
+  if(!window._fbAuth){_hideAuthLoader();startApp();return;}
   import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js").then(({onAuthStateChanged})=>{
     onAuthStateChanged(window._fbAuth, user=>{
+      _hideAuthLoader();
       currentUser=user;
       if(!currentLegaId){
         renderHomeButtons();
         renderSidebar();
       }
     });
-  }).catch(()=>startApp());
+  }).catch(()=>{_hideAuthLoader();startApp();});
 }
 
 // First load
@@ -4142,7 +4153,7 @@ setTimeout(()=>{
   if(window._fbReady) { initAuth(); startApp(); }
   else{
     const chk=setInterval(()=>{if(window._fbReady){clearInterval(chk);initAuth();startApp();}},200);
-    setTimeout(()=>{clearInterval(chk);if(!currentLegaId){renderHomeButtons();navigate("home");}},4000);
+    setTimeout(()=>{clearInterval(chk);_hideAuthLoader();if(!currentLegaId){renderHomeButtons();navigate("home");}},4000);
   }
 },80);
 

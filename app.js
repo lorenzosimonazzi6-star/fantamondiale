@@ -4115,15 +4115,15 @@ function startApp() {
         globalState=sanitizeGlobalState(d);
         localStorage.setItem("fm_global",JSON.stringify(globalState));
       }
-      // Check URL for lega param
       if(!checkUrlLega()){
-        // Show home page
         renderHomeButtons();
         navigate("home");
       }
+      _hideAuthLoader();
     },{onlyOnce:true});
   } else {
     if(!checkUrlLega()){ renderHomeButtons(); navigate("home"); }
+    _hideAuthLoader();
   }
 }
 
@@ -4138,7 +4138,6 @@ function initAuth() {
   if(!window._fbAuth){_hideAuthLoader();startApp();return;}
   import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js").then(({onAuthStateChanged})=>{
     onAuthStateChanged(window._fbAuth, user=>{
-      _hideAuthLoader();
       currentUser=user;
       if(!currentLegaId){
         renderHomeButtons();

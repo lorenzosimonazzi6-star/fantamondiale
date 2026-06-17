@@ -60,6 +60,7 @@ const TO_ADD = [
   { nazione: "RD Congo",   sofaName: "Lionel Mpasi Nzau",            dbName: "Mpasi"      },
   { nazione: "Croazia",    sofaName: "Duje Ćaleta-Car",              dbName: "Ćaleta-Car" },
   { nazione: "Giordania",  sofaName: "Mohammad Taha",                dbName: "Abu Taha"   },
+  { nazione: "Iraq",       sofaName: "Hussein Ali",                  dbName: "H. Ali"     },
   { nazione: "Svezia",     sofaName: "Viktor Johansson",             dbName: "V. Johansson" },
   { nazione: "Svezia",     sofaName: "Herman Johansson",             dbName: "H. Johansson" },
   { nazione: "Senegal",    sofaName: "Yehvann Diouf",               dbName: "Y. Diouf"   },

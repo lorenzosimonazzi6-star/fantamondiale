@@ -4465,7 +4465,7 @@ function renderSquadraPage() {
       <div class="squadra-req-row" id="squadraReqRow"></div>
       <div class="squadra-save-row">
         ${deadline
-          ? `<span style="color:var(--red);font-size:13px">⏱ Deadline scaduta – la squadra non è più modificabile.</span>`
+          ? ``
           : `<button class="btn-primary" id="btnSalvaSquadra" disabled>💾 Salva Squadra</button>
              <button class="btn-sec" id="btnResetBozza">↺ Ripristina salvata</button>
              <span id="squadraPrivacySlot"></span>`
@@ -4696,7 +4696,7 @@ function renderSostSelfService() {
           </div>
           <div class="sost-form-btns">
             <button class="btn-primary" id="btnSalvaSost" disabled>${btnLabel}</button>
-            ${editMode ? `<button class="btn-secondary" id="btnAnnullaEditSost">✕ Annulla</button>` : ''}
+            ${editMode ? `<button class="sost-annulla-btn" id="btnAnnullaEditSost">✕ Annulla modifica</button>` : ''}
           </div>
         </div>`;
     }

@@ -6,7 +6,7 @@
 // invalidare la cache vecchia.
 // ============================================================
 
-const CACHE_VERSION = "fa-v35";
+const CACHE_VERSION = "fa-v36";
 const CACHE_STATIC = CACHE_VERSION + "-static";
 
 // Asset statici da pre-cachare al momento dell'install

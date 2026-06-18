@@ -1965,9 +1965,16 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 }
 .sost-form--edit { border-color: var(--accent); background: rgba(var(--accent-rgb, 0,255,135), .04); }
 .sost-form--edit .sost-form-title { color: var(--accent); }
-.sost-form-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
-.sost-form-btns .btn-primary,
-.sost-form-btns .btn-secondary { flex: 1; min-width: 120px; }
+.sost-form-btns { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.sost-form-btns .btn-primary { flex: 1; min-width: 160px; }
+.sost-annulla-btn {
+  background: none; border: none;
+  color: var(--text2); font-size: 13px; font-weight: 500;
+  padding: 8px 12px; border-radius: 6px;
+  cursor: pointer; transition: var(--trans);
+  white-space: nowrap;
+}
+.sost-annulla-btn:hover { color: var(--text); background: rgba(255,255,255,.07); }
 
 /* ── SEZIONE RICERCA PROPRIETARIO (tab stats) ──────────────── */
 .stats-search-filters {

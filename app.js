@@ -2398,9 +2398,10 @@ function renderSostituzioni() {
     if (!arr.length) return [];
     const isAdminFin = Array.isArray(state.sostituzioni?.[p.id]?.[f.id]) && state.sostituzioni[p.id][f.id].length > 0;
     return arr.map((s, si) => {
-      const outNome = isAdminFin ? s.out     : s.outNome;
-      const inNome  = isAdminFin ? s.in      : s.inNome;
-      const naz     = isAdminFin ? s.nazione : s.outNazione;
+      // Supporta sia vecchio formato admin (out/in/nazione) sia nuovo (outNome/inNome/outNazione)
+      const outNome = isAdminFin ? (s.outNome || s.out)     : s.outNome;
+      const inNome  = isAdminFin ? (s.inNome  || s.in)      : s.inNome;
+      const naz     = isAdminFin ? (s.outNazione || s.nazione) : s.outNazione;
       const typeBadge = isAdminFin
         ? '<span class="sost-admin-badge">admin</span>'
         : '<span class="sost-player-badge">player</span>';
@@ -2538,7 +2539,8 @@ function populateSostOut(ruoloSel) {
   if (!row) return;
   const outSel = row.querySelector(".sost-sel-out");
   const inSel  = row.querySelector(".sost-sel-in");
-  const rosa   = state.rose[pid];
+  // Usa la rosa effettiva a quella finestra (applica sost. finestre precedenti)
+  const rosa   = getEffectiveRosa(pid, Number(fid)) || state.rose[pid];
   if (!rosa || !ruolo) return;
 
   const capitanoNomeAdmin = state.partecipanti?.find(p => p.id === pid)?.capitanoGiocatore || null;
@@ -2595,19 +2597,14 @@ function confirmaSostituzione(pid, fid, ruolo, outNome, naz, inNome) {
   if (!state.sostituzioni[pid]) state.sostituzioni[pid] = {};
   if (!state.sostituzioni[pid][fid]) state.sostituzioni[pid][fid] = [];
 
-  // Applica alla rosa
-  const rosa = state.rose[pid];
-  if (rosa && rosa[ruolo]) {
-    const idx = rosa[ruolo].findIndex(g => g.nome === outNome);
-    if (idx !== -1) rosa[ruolo][idx] = { nome: inNome, nazione: naz };
-  }
-  // Aggiungi a giocatoriSquadra se nuovo
+  // Aggiungi a giocatoriSquadra se nuovo (senza mutare la rosa base)
   if (!state.giocatoriSquadra[naz]) state.giocatoriSquadra[naz] = [];
   if (!state.giocatoriSquadra[naz].some(g => g.nome === inNome)) {
     state.giocatoriSquadra[naz].push({ nome: inNome, ruolo });
   }
 
-  state.sostituzioni[pid][fid].push({ ruolo, out: outNome, in: inNome, nazione: naz });
+  // Stesso formato delle sost. player: delta applicato da getEffectiveRosa
+  state.sostituzioni[pid][fid].push({ ruolo, outNome, outNazione: naz, inNome, inNazione: naz });
   _finestreAperte[`${pid}_${fid}`] = false;
   saveState();
   renderAdmin();
@@ -2683,11 +2680,15 @@ async function _adminDeleteSost(pid, fid, idx, type, uid) {
   if (type === "admin") {
     const sost = state.sostituzioni?.[pid]?.[fid]?.[idx];
     if (sost) {
-      const rosa = state.rose[pid];
-      if (rosa && rosa[sost.ruolo]) {
-        const i = rosa[sost.ruolo].findIndex(g => g.nome === sost.in);
-        if (i !== -1) rosa[sost.ruolo][i] = { nome: sost.out, nazione: sost.nazione };
+      // Formato vecchio (out/in/nazione): ripristina la rosa base che era stata mutata
+      if (sost.out !== undefined) {
+        const rosa = state.rose[pid];
+        if (rosa && rosa[sost.ruolo]) {
+          const i = rosa[sost.ruolo].findIndex(g => g.nome === sost.in);
+          if (i !== -1) rosa[sost.ruolo][i] = { nome: sost.out, nazione: sost.nazione };
+        }
       }
+      // Formato nuovo (outNome/inNome): niente da ripristinare, era solo un delta
       state.sostituzioni[pid][fid].splice(idx, 1);
     }
     saveState();

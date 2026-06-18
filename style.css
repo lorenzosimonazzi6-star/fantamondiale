@@ -1947,6 +1947,28 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 }
 @media(max-width:600px){ .squadra-privacy-row { gap: 8px; } }
 
+/* ── EDIT SOSTITUZIONE ─────────────────────────────────────── */
+.sost-history-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sost-edit-btn {
+  margin-left: auto;
+  background: none; border: 1px solid var(--border);
+  border-radius: 6px; padding: 2px 7px;
+  font-size: 13px; cursor: pointer; opacity: .7;
+  transition: opacity .15s, background .15s;
+  flex-shrink: 0;
+}
+.sost-edit-btn:hover { opacity: 1; background: rgba(255,255,255,.07); }
+.sost-row-editing {
+  background: rgba(var(--accent-rgb, 0,255,135), .06);
+  border-radius: 6px; padding: 2px 4px;
+  outline: 1px solid rgba(var(--accent-rgb, 0,255,135), .25);
+}
+.sost-form--edit { border-color: var(--accent); background: rgba(var(--accent-rgb, 0,255,135), .04); }
+.sost-form--edit .sost-form-title { color: var(--accent); }
+.sost-form-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.sost-form-btns .btn-primary,
+.sost-form-btns .btn-secondary { flex: 1; min-width: 120px; }
+
 /* ── SEZIONE RICERCA PROPRIETARIO (tab stats) ──────────────── */
 .stats-search-filters {
   display: flex; gap: 10px; flex-wrap: wrap;

@@ -2170,6 +2170,7 @@ let _finestreAperte = {}; // { "pid_fid": true }
 // Stato globale player self-service sost (sincronizzato da Firebase)
 // { [uid]: { [finestraId]: [ { outNome, outNazione, ruolo, inNome, inNazione } ] } }
 let _playerSostState = {};
+let _sostEditMode    = null; // { finestraId, idx, sost } quando si modifica una sost esistente
 let _playerSostUnsubscribe = null;
 
 // ── ISCRIZIONE E ROSA SELF-SERVICE (playerRose) ───────────────
@@ -4628,31 +4629,41 @@ function renderSostSelfService() {
     }
   }
 
+  // Assicura che _sostEditMode sia per la finestra ancora aperta
+  if (_sostEditMode && _sostEditMode.finestraId !== finestraId) _sostEditMode = null;
+  const editMode = _sostEditMode !== null;
+
   // Sostituzioni già effettuate (per tutte le finestre)
   let historyHtml = "";
   for (const [fIdStr, sosts] of Object.entries(getSostEffective(partId))) {
     if (!sosts?.length) continue;
-    const fId   = Number(fIdStr);
-    const label = FINESTRE_TIMING[fId]?.label || `Finestra ${fId}`;
+    const fId     = Number(fIdStr);
+    const label   = FINESTRE_TIMING[fId]?.label || `Finestra ${fId}`;
     const isAdmin = (Array.isArray(adminSost[fId]) && adminSost[fId].length > 0);
+    const canEdit = !isAdmin && fId === finestraId;
     historyHtml += `<div class="sost-history-group">
       <div class="sost-history-label">${label}${isAdmin ? ' <span class="sost-admin-badge">admin</span>' : ''}</div>
-      ${sosts.map(s => `
-        <div class="sost-history-row">
+      ${sosts.map((s, idx) => {
+        const isBeingEdited = editMode && _sostEditMode.finestraId === fId && _sostEditMode.idx === idx;
+        return `<div class="sost-history-row${isBeingEdited ? ' sost-row-editing' : ''}">
           <span class="sost-out">${_ruoloIcon(s.ruolo)} ${s.outNome} <span class="sost-naz">${s.outNazione}</span></span>
           <span class="sost-arrow">→</span>
           <span class="sost-in">${_ruoloIcon(s.ruolo)} ${s.inNome} <span class="sost-naz">${s.inNazione}</span></span>
-        </div>`).join('')}
+          ${canEdit ? `<button class="sost-edit-btn" data-fid="${fId}" data-idx="${idx}" title="Modifica">✏️</button>` : ''}
+        </div>`;
+      }).join('')}
     </div>`;
   }
 
-  // Form nuova sostituzione (solo se finestra aperta e rimanenti > 0)
+  // Form nuova sostituzione (solo se finestra aperta e rimanenti > 0, oppure in edit mode)
   let formHtml = "";
-  if (finestraId && rimanenti > 0 && rosaBase) {
-    // Controlla se il ruolo è già stato usato in questa finestra
-    const ruoliUsatiInFinestra = (getSostEffective(partId)[finestraId] || []).map(s => s.ruolo);
+  if (finestraId && (rimanenti > 0 || editMode) && rosaBase) {
+    // Ruoli usati nella finestra, escludendo quello che si sta modificando
+    const sostFinestra = mySost[finestraId] || [];
+    const ruoliUsatiInFinestra = sostFinestra
+      .map((s, i) => (editMode && _sostEditMode.idx === i) ? null : s.ruolo)
+      .filter(Boolean);
 
-    // Build selects per ogni ruolo non ancora usato
     const ruoliDisponibili = Object.entries(ROSA_REQUISITI)
       .filter(([r]) => !ruoliUsatiInFinestra.includes(r))
       .map(([r]) => r);
@@ -4660,14 +4671,17 @@ function renderSostSelfService() {
     if (ruoliDisponibili.length === 0) {
       formHtml = `<p class="hint">Hai già usato un cambio per ogni ruolo in questa finestra.</p>`;
     } else {
-      // Select ruolo
       const ruoloOpts = ruoliDisponibili.map(r =>
         `<option value="${r}">${_ruoloIcon(r)} ${_ruoloLabel(r)}</option>`
       ).join('');
+      const formTitle = editMode
+        ? `✏️ Modifica sostituzione (${FINESTRE_TIMING[finestraId].label})`
+        : `➕ Nuova sostituzione (${FINESTRE_TIMING[finestraId].label})`;
+      const btnLabel = editMode ? '💾 Aggiorna sostituzione' : '💾 Conferma sostituzione';
 
       formHtml = `
-        <div class="sost-form" id="sostSelfForm">
-          <div class="sost-form-title">➕ Nuova sostituzione (${FINESTRE_TIMING[finestraId].label})</div>
+        <div class="sost-form${editMode ? ' sost-form--edit' : ''}" id="sostSelfForm">
+          <div class="sost-form-title">${formTitle}</div>
           <div class="sost-form-row">
             <label>Ruolo</label>
             <select id="sostFormRuolo" class="sost-select">${ruoloOpts}</select>
@@ -4680,7 +4694,10 @@ function renderSostSelfService() {
             <label>Entra</label>
             <select id="sostFormIn" class="sost-select" disabled><option value="">– seleziona –</option></select>
           </div>
-          <button class="btn-primary" id="btnSalvaSost" disabled style="margin-top:12px">💾 Conferma sostituzione</button>
+          <div class="sost-form-btns">
+            <button class="btn-primary" id="btnSalvaSost" disabled>${btnLabel}</button>
+            ${editMode ? `<button class="btn-secondary" id="btnAnnullaEditSost">✕ Annulla</button>` : ''}
+          </div>
         </div>`;
     }
   }
@@ -4698,8 +4715,27 @@ function renderSostSelfService() {
       </div>
     </div>`;
 
+  // Bottoni modifica sulle righe dello storico
+  wrap.querySelectorAll(".sost-edit-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const fid  = Number(btn.dataset.fid);
+      const idx  = Number(btn.dataset.idx);
+      const sosts = _playerSostState[uid]?.[fid] || [];
+      if (sosts[idx]) {
+        _sostEditMode = { finestraId: fid, idx, sost: sosts[idx] };
+        renderSostSelfService();
+      }
+    });
+  });
+
+  // Annulla modifica
+  document.getElementById("btnAnnullaEditSost")?.addEventListener("click", () => {
+    _sostEditMode = null;
+    renderSostSelfService();
+  });
+
   // Popola select "Esci" al cambio ruolo, e bind eventi form
-  if (finestraId && rimanenti > 0 && rosaBase) {
+  if (finestraId && (rimanenti > 0 || editMode) && rosaBase) {
     _bindSostForm(partId, uid, finestraId, rosaBase);
   }
 }
@@ -4748,7 +4784,20 @@ function _bindSostForm(partId, uid, finestraId, rosaBase) {
     btnSalva.disabled = true;
   };
 
-  aggiornaOut();
+  // Pre-popola se in edit mode
+  if (_sostEditMode && _sostEditMode.finestraId === finestraId) {
+    const old = _sostEditMode.sost;
+    if (selRuolo.querySelector(`option[value="${old.ruolo}"]`)) selRuolo.value = old.ruolo;
+    aggiornaOut();
+    const outVal = `${old.outNome}|${old.outNazione}`;
+    if (selOut.querySelector(`option[value="${outVal}"]`)) selOut.value = outVal;
+    aggiornaIn();
+    if (selIn.querySelector(`option[value="${old.inNome}"]`)) selIn.value = old.inNome;
+    btnSalva.disabled = !selIn.value;
+  } else {
+    aggiornaOut();
+  }
+
   selRuolo.addEventListener("change", aggiornaOut);
   selOut.addEventListener("change", aggiornaIn);
   selIn.addEventListener("change", () => { btnSalva.disabled = !selIn.value; });
@@ -4767,9 +4816,15 @@ async function _saveSostSelfService(uid, finestraId, nuovaSost) {
   if (!currentLegaId || !window._db || !window._set || !window._ref) {
     toast("Errore connessione Firebase", true); return;
   }
-  // Leggi sost correnti per questa finestra
   const existing = (_playerSostState[uid]?.[finestraId]) || [];
-  const updated  = [...existing, nuovaSost];
+  let updated;
+  if (_sostEditMode && _sostEditMode.finestraId === finestraId) {
+    updated = [...existing];
+    updated[_sostEditMode.idx] = nuovaSost;
+    _sostEditMode = null;
+  } else {
+    updated = [...existing, nuovaSost];
+  }
   try {
     await window._set(
       window._ref(window._db, `leghe/${currentLegaId}/playerSostituzioni/${uid}/${finestraId}`),

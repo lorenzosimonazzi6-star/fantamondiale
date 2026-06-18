@@ -2390,19 +2390,32 @@ function renderSostituzioni() {
   const totUsate = countSostTotali(p.id);
   const totRim = MAX_SOST_TOTALI - totUsate;
 
-  // ── Storico ──
-  const smap = getSostituzioniPartecipante(p.id);
+  // ── Storico effettivo (admin + player) ──
+  const uid = state.partecipanti.find(x => x.id === p.id)?.uid;
+  const sostEffective = getSostEffective(p.id);
   const storicoRows = FINESTRE.flatMap(f => {
-    const arr = smap[f.id] || [];
-    return arr.map((s, si) => `<div class="sost-storico-row">
-      <span class="sost-finestra-badge">F${f.id}</span>
-      <span class="ruolo-badge ruolo-${s.ruolo}">${s.ruolo}</span>
-      <span class="sost-out">▼ ${s.out}</span>
-      <span class="sost-arrow">→</span>
-      <span class="sost-in">▲ ${s.in}</span>
-      <span class="sost-naz">(${s.nazione})</span>
-      <button class="btn-del sost-del" data-pid="${p.id}" data-fid="${f.id}" data-idx="${si}" title="Annulla">✕</button>
-    </div>`);
+    const arr = sostEffective[f.id] || [];
+    if (!arr.length) return [];
+    const isAdminFin = Array.isArray(state.sostituzioni?.[p.id]?.[f.id]) && state.sostituzioni[p.id][f.id].length > 0;
+    return arr.map((s, si) => {
+      const outNome = isAdminFin ? s.out     : s.outNome;
+      const inNome  = isAdminFin ? s.in      : s.inNome;
+      const naz     = isAdminFin ? s.nazione : s.outNazione;
+      const typeBadge = isAdminFin
+        ? '<span class="sost-admin-badge">admin</span>'
+        : '<span class="sost-player-badge">player</span>';
+      return `<div class="sost-storico-row">
+        <span class="sost-finestra-badge">F${f.id}</span>
+        <span class="ruolo-badge ruolo-${s.ruolo}">${s.ruolo}</span>
+        ${typeBadge}
+        <span class="sost-out">▼ ${outNome}</span>
+        <span class="sost-arrow">→</span>
+        <span class="sost-in">▲ ${inNome}</span>
+        <span class="sost-naz">(${naz})</span>
+        <button class="sost-edit-admin" data-pid="${p.id}" data-fid="${f.id}" data-idx="${si}" data-type="${isAdminFin ? 'admin' : 'player'}" data-uid="${uid || ''}" title="Modifica">✏️</button>
+        <button class="btn-del sost-del" data-pid="${p.id}" data-fid="${f.id}" data-idx="${si}" data-type="${isAdminFin ? 'admin' : 'player'}" data-uid="${uid || ''}" title="Elimina">🗑️</button>
+      </div>`;
+    });
   }).join("");
 
   // ── Finestre ──
@@ -2637,12 +2650,37 @@ document.addEventListener("click", e => {
     confirmaSostituzione(pid, fid, ruolo, outNome, naz, inNome);
   }
 
-  // Annulla sostituzione
+  // Elimina sostituzione
   if (e.target && e.target.classList.contains("sost-del")) {
-    const pid = e.target.dataset.pid;
-    const fid = parseInt(e.target.dataset.fid);
-    const idx = parseInt(e.target.dataset.idx);
-    if (!confirm("Annullare questa sostituzione? La rosa verrà ripristinata.")) return;
+    const pid  = e.target.dataset.pid;
+    const fid  = parseInt(e.target.dataset.fid);
+    const idx  = parseInt(e.target.dataset.idx);
+    const type = e.target.dataset.type;
+    const uid  = e.target.dataset.uid;
+    if (!confirm("Eliminare questa sostituzione?")) return;
+    _adminDeleteSost(pid, fid, idx, type, uid).then(() => {
+      renderAdmin();
+      toast("Sostituzione eliminata.");
+    });
+  }
+
+  // Modifica sostituzione (delete + riapri form)
+  if (e.target && e.target.classList.contains("sost-edit-admin")) {
+    const pid  = e.target.dataset.pid;
+    const fid  = parseInt(e.target.dataset.fid);
+    const idx  = parseInt(e.target.dataset.idx);
+    const type = e.target.dataset.type;
+    const uid  = e.target.dataset.uid;
+    _adminDeleteSost(pid, fid, idx, type, uid).then(() => {
+      _finestreAperte[`${pid}_${fid}`] = true;
+      renderAdmin();
+      toast("Sostituzione rimossa — modifica e riconferma.");
+    });
+  }
+});
+
+async function _adminDeleteSost(pid, fid, idx, type, uid) {
+  if (type === "admin") {
     const sost = state.sostituzioni?.[pid]?.[fid]?.[idx];
     if (sost) {
       const rosa = state.rose[pid];
@@ -2653,10 +2691,17 @@ document.addEventListener("click", e => {
       state.sostituzioni[pid][fid].splice(idx, 1);
     }
     saveState();
-    renderAdmin();
-    toast("Sostituzione annullata.");
+  } else {
+    // player sost: rimuovi da Firebase
+    if (!uid || !currentLegaId || !window._db || !window._set || !window._ref) return;
+    const existing = (_playerSostState[uid]?.[fid]) || [];
+    const updated  = existing.filter((_, i) => i !== idx);
+    await window._set(
+      window._ref(window._db, `leghe/${currentLegaId}/playerSostituzioni/${uid}/${fid}`),
+      updated.length > 0 ? updated : null
+    );
   }
-});
+}
 
 // ── HELPERS ───────────────────────────────────────────────────
 function populateSel(id,items,labelKey,valueKey,placeholder,placeholderVal) {
@@ -4649,7 +4694,7 @@ function renderSostSelfService() {
           <span class="sost-out">${_ruoloIcon(s.ruolo)} ${s.outNome} <span class="sost-naz">${s.outNazione}</span></span>
           <span class="sost-arrow">→</span>
           <span class="sost-in">${_ruoloIcon(s.ruolo)} ${s.inNome} <span class="sost-naz">${s.inNazione}</span></span>
-          ${canEdit ? `<button class="sost-edit-btn" data-fid="${fId}" data-idx="${idx}" title="Modifica">✏️</button>` : ''}
+          ${canEdit ? `<button class="sost-edit-btn" data-fid="${fId}" data-idx="${idx}" title="Modifica">✏️</button><button class="sost-delete-btn" data-fid="${fId}" data-idx="${idx}" title="Elimina">🗑️</button>` : ''}
         </div>`;
       }).join('')}
     </div>`;
@@ -4725,6 +4770,17 @@ function renderSostSelfService() {
         _sostEditMode = { finestraId: fid, idx, sost: sosts[idx] };
         renderSostSelfService();
       }
+    });
+  });
+
+  // Bottoni elimina sulle righe dello storico
+  wrap.querySelectorAll(".sost-delete-btn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const fid = Number(btn.dataset.fid);
+      const idx = Number(btn.dataset.idx);
+      if (!confirm("Eliminare questa sostituzione?")) return;
+      _sostEditMode = null;
+      await _deleteSostSelfService(uid, fid, idx);
     });
   });
 
@@ -4835,6 +4891,24 @@ async function _saveSostSelfService(uid, finestraId, nuovaSost) {
   } catch(e) {
     console.error("_saveSostSelfService error:", e);
     toast("Errore salvataggio: " + (e.message || e), true);
+  }
+}
+
+async function _deleteSostSelfService(uid, finestraId, idx) {
+  if (!currentLegaId || !window._db || !window._set || !window._ref) {
+    toast("Errore connessione Firebase", true); return;
+  }
+  const existing = (_playerSostState[uid]?.[finestraId]) || [];
+  const updated  = existing.filter((_, i) => i !== idx);
+  try {
+    await window._set(
+      window._ref(window._db, `leghe/${currentLegaId}/playerSostituzioni/${uid}/${finestraId}`),
+      updated.length > 0 ? updated : null
+    );
+    toast("✅ Sostituzione eliminata!");
+  } catch(e) {
+    console.error("_deleteSostSelfService error:", e);
+    toast("Errore eliminazione: " + (e.message || e), true);
   }
 }
 

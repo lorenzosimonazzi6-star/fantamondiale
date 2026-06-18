@@ -1535,6 +1535,16 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
   font-size: 10px; background: rgba(212,245,60,.15); color: var(--accent);
   border-radius: 4px; padding: 1px 6px; margin-left: 4px;
 }
+.sost-player-badge {
+  font-size: 10px; background: rgba(99,179,237,.15); color: #63b3ed;
+  border-radius: 4px; padding: 1px 6px; margin-left: 4px;
+}
+.sost-edit-admin {
+  margin-left: auto; background: none; border: 1px solid var(--border);
+  border-radius: 6px; padding: 2px 7px; font-size: 13px; cursor: pointer;
+  opacity: .7; transition: opacity .15s, background .15s; flex-shrink: 0;
+}
+.sost-edit-admin:hover { opacity: 1; background: rgba(255,255,255,.07); }
 .sost-history-row {
   display: flex; align-items: center; gap: 10px;
   padding: 8px 12px; background: rgba(255,255,255,.04);
@@ -1958,6 +1968,15 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
   flex-shrink: 0;
 }
 .sost-edit-btn:hover { opacity: 1; background: rgba(255,255,255,.07); }
+.sost-delete-btn {
+  margin-left: 4px;
+  background: none; border: 1px solid var(--border);
+  border-radius: 6px; padding: 2px 7px;
+  font-size: 13px; cursor: pointer; opacity: .6;
+  transition: opacity .15s, background .15s, border-color .15s;
+  flex-shrink: 0;
+}
+.sost-delete-btn:hover { opacity: 1; background: rgba(255,60,60,.12); border-color: rgba(255,80,80,.5); }
 .sost-row-editing {
   background: rgba(var(--accent-rgb, 0,255,135), .06);
   border-radius: 6px; padding: 2px 4px;

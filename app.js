@@ -602,7 +602,7 @@ function renderStats() {
   const captainMap  = {};
 
   for (const p of parts) {
-    const rosa = state.rose[p.id];
+    const rosa = getEffectiveRosa(p.id, 999);
     if (!rosa) continue;
     for (const [ruolo, arr] of Object.entries(rosa)) {
       if (!Array.isArray(arr)) continue;
@@ -631,7 +631,7 @@ function renderStats() {
   // Struttura: { nazione → { nomeGiocatore → count } }
   const nazioneScelte = {};
   for (const p of parts) {
-    const rosa = state.rose[p.id];
+    const rosa = getEffectiveRosa(p.id, 999);
     if (!rosa) continue;
     for (const [, arr] of Object.entries(rosa)) {
       if (!Array.isArray(arr)) continue;
@@ -861,7 +861,7 @@ function renderStats() {
       if (!naz) { selPlayer.disabled = true; return; }
       const seen = new Map();
       for (const p of state.partecipanti) {
-        const rosa = state.rose[p.id];
+        const rosa = getEffectiveRosa(p.id, 999);
         if (!rosa) continue;
         for (const [ruolo, arr] of Object.entries(rosa)) {
           if (!Array.isArray(arr)) continue;
@@ -885,7 +885,7 @@ function renderStats() {
       const normNaz = normalizeNazione(naz);
       const owners = [];
       for (const p of state.partecipanti) {
-        const rosa = state.rose[p.id];
+        const rosa = getEffectiveRosa(p.id, 999);
         if (!rosa) continue;
         for (const arr of Object.values(rosa)) {
           if (!Array.isArray(arr)) continue;

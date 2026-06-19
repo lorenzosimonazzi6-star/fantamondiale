@@ -327,6 +327,21 @@ body {
 
 /* ── GRAFICO ── */
 .grafico-wrap { margin-top: 20px; padding: 4px 0; }
+.grafico-filter-bar { margin-bottom: 14px; }
+.grafico-filter-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.grafico-filter-btn {
+  background: rgba(255,255,255,.06); border: 1px solid var(--border);
+  border-radius: 20px; padding: 4px 14px; font-size: 12px; font-weight: 600;
+  color: var(--text2); cursor: pointer; transition: all .15s;
+}
+.grafico-filter-btn:hover { background: rgba(255,255,255,.12); color: var(--text); }
+.grafico-filter-btn--active {
+  background: rgba(232,255,58,.15); border-color: rgba(232,255,58,.5); color: var(--accent);
+}
+.grafico-me-badge {
+  font-size: 11px; color: var(--accent); background: rgba(232,255,58,.1);
+  border: 1px solid rgba(232,255,58,.3); border-radius: 20px; padding: 3px 10px;
+}
 
 /* ── GIORNATA ── */
 .giornata-filter-bar { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 24px; padding: 20px; background: var(--bg2); border-radius: var(--radius); border: 1px solid rgba(255,255,255,0.05); box-shadow: var(--shadow); }

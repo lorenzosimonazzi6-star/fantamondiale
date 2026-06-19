@@ -1862,14 +1862,21 @@ document.getElementById("btnSalvaManual")?.addEventListener("click",()=>{
 
 
 // ── GRAFICO STORICO ──────────────────────────────────────────
-let _graficoChart = null; // Store Chart.js instance to destroy on re-render
+let _graficoChart = null;
+let _graficoFilterMode = "top5"; // "top5" | "top10" | "tutti"
 
 function renderGrafico() {
   const wrap = document.getElementById("graficoWrap");
   if (!wrap) return;
+
   if (!state.partecipanti || !state.partecipanti.length) {
     if (_graficoChart) { _graficoChart.destroy(); _graficoChart = null; }
     wrap.innerHTML = `<div class="empty-state"><div class="icon">📈</div><p>Nessun dato disponibile.</p></div>`;
+    return;
+  }
+
+  if (typeof Chart === "undefined") {
+    wrap.innerHTML = `<div class="empty-state"><p>Grafico non disponibile offline.</p></div>`;
     return;
   }
 
@@ -1886,7 +1893,7 @@ function renderGrafico() {
   const now = Date.now();
   const giornateIds = Object.keys(GIORNATE_FALLBACK)
     .map(Number)
-    .sort((a,b)=>a-b)
+    .sort((a, b) => a - b)
     .filter(id => now >= (GIORNATE_KICKOFF[id] || 0));
 
   if (!giornateIds.length) {
@@ -1894,45 +1901,74 @@ function renderGrafico() {
     return;
   }
 
-  const labels = giornateIds.map(id => GIORNATE_FALLBACK[id]);
-  const colors = ["#e8ff3a","#ff6b35","#2ecc71","#3498db","#9b59b6","#e74c3c","#f39c12","#1abc9c","#e91e8c","#00bcd4","#ff5722","#8bc34a"];
+  // Calcola totali e ordina per classifica attuale
+  const totals = state.partecipanti
+    .map(p => ({ p, tot: giornateIds.reduce((s, gId) => s + calcolaPuntiGiornata(p.id, String(gId)), 0) }))
+    .sort((a, b) => b.tot - a.tot);
 
-  const datasets = state.partecipanti.map((p, ci) => {
+  const N = _graficoFilterMode === "top5" ? 5 : _graficoFilterMode === "top10" ? 10 : Infinity;
+  let shown = totals.slice(0, N).map(x => x.p);
+
+  // Utente loggato: sempre incluso, messo per ultimo (renderizzato sopra gli altri)
+  const myPartId = _getMyPartId?.();
+  const myPart   = myPartId ? state.partecipanti.find(p => p.id === myPartId) : null;
+  const meInTop  = myPart && shown.some(p => p.id === myPartId);
+  if (myPart && !meInTop) shown = [...shown, myPart];
+  if (myPart) {
+    shown = shown.filter(p => p.id !== myPartId);
+    shown.push(myPart); // last = rendered on top
+  }
+
+  const palette = ["#ff6b35","#2ecc71","#3498db","#9b59b6","#e74c3c","#f39c12","#1abc9c","#e91e8c","#00bcd4","#ff5722","#8bc34a","#607d8b"];
+  const labels  = giornateIds.map(id => GIORNATE_FALLBACK[id]);
+
+  const datasets = shown.map((p, ci) => {
+    const isMe = p.id === myPartId;
     let cum = 0;
     const data = giornateIds.map(gId => {
       cum += calcolaPuntiGiornata(p.id, String(gId));
       return parseFloat(cum.toFixed(1));
     });
-    const color = colors[ci % colors.length];
+    const color = isMe ? "#e8ff3a" : palette[ci % palette.length];
     return {
-      label: p.nome,
+      label: isMe ? `⭐ ${p.nome}` : p.nome,
       data,
       borderColor: color,
-      backgroundColor: color + "22",
+      backgroundColor: color + (isMe ? "30" : "15"),
       pointBackgroundColor: color,
-      pointRadius: 4,
-      pointHoverRadius: 7,
-      borderWidth: 2.5,
+      pointRadius: isMe ? 5 : 3,
+      pointHoverRadius: isMe ? 8 : 6,
+      borderWidth: isMe ? 3.5 : 2,
       tension: 0.35,
       fill: false,
     };
   });
 
-  // Destroy old chart if exists
+  // Barra filtri
+  const filterBtns = [
+    { mode: "top5",  label: "Top 5"  },
+    { mode: "top10", label: "Top 10" },
+    { mode: "tutti", label: "Tutti"  },
+  ].map(({ mode, label }) =>
+    `<button class="grafico-filter-btn${_graficoFilterMode === mode ? " grafico-filter-btn--active" : ""}" data-mode="${mode}">${label}</button>`
+  ).join("");
+
+  const meBadge = myPart && !meInTop
+    ? `<span class="grafico-me-badge">+ ${myPart.nome} (tu)</span>` : "";
+
   if (_graficoChart) { _graficoChart.destroy(); _graficoChart = null; }
 
-  // Create canvas if not present
-  if (!document.getElementById("graficoCanvas")) {
-    wrap.innerHTML = `<canvas id="graficoCanvas" style="max-height:320px"></canvas>`;
-  }
-  const ctx = document.getElementById("graficoCanvas").getContext("2d");
+  wrap.innerHTML = `
+    <div class="grafico-filter-bar">
+      <div class="grafico-filter-btns">${filterBtns}${meBadge}</div>
+    </div>
+    <canvas id="graficoCanvas" style="max-height:320px"></canvas>`;
 
-  if (typeof Chart === "undefined") {
-    wrap.innerHTML = `<div class="empty-state"><p>Grafico non disponibile offline.</p></div>`;
-    return;
-  }
+  wrap.querySelectorAll(".grafico-filter-btn").forEach(btn => {
+    btn.addEventListener("click", () => { _graficoFilterMode = btn.dataset.mode; renderGrafico(); });
+  });
 
-  _graficoChart = new Chart(ctx, {
+  _graficoChart = new Chart(document.getElementById("graficoCanvas").getContext("2d"), {
     type: "line",
     data: { labels, datasets },
     options: {
@@ -1942,14 +1978,7 @@ function renderGrafico() {
       plugins: {
         legend: {
           position: "bottom",
-          labels: {
-            color: "#8892a4",
-            font: { size: 11 },
-            usePointStyle: true,
-            pointStyleWidth: 16,
-            boxHeight: 6,
-            padding: 14,
-          }
+          labels: { color: "#8892a4", font: { size: 11 }, usePointStyle: true, pointStyleWidth: 16, boxHeight: 6, padding: 14 }
         },
         tooltip: {
           backgroundColor: "#1e2535",
@@ -1958,20 +1987,12 @@ function renderGrafico() {
           borderColor: "rgba(255,255,255,.1)",
           borderWidth: 1,
           padding: 10,
-          callbacks: {
-            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y} pt`
-          }
+          callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y} pt` }
         }
       },
       scales: {
-        x: {
-          ticks: { color: "#8892a4", font: { size: 10 } },
-          grid: { color: "rgba(255,255,255,.06)" }
-        },
-        y: {
-          ticks: { color: "#8892a4", font: { size: 10 } },
-          grid: { color: "rgba(255,255,255,.06)" }
-        }
+        x: { ticks: { color: "#8892a4", font: { size: 10 } }, grid: { color: "rgba(255,255,255,.06)" } },
+        y: { ticks: { color: "#8892a4", font: { size: 10 } }, grid: { color: "rgba(255,255,255,.06)" } }
       }
     }
   });

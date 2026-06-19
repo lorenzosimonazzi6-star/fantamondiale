@@ -1891,19 +1891,17 @@ function renderGrafico() {
     8: Date.parse("2026-07-14T00:00:00Z"),
   };
   const now = Date.now();
-  const giornateIds = Object.keys(GIORNATE_FALLBACK)
-    .map(Number)
-    .sort((a, b) => a - b)
-    .filter(id => now >= (GIORNATE_KICKOFF[id] || 0));
+  const giornateIds = Object.keys(GIORNATE_FALLBACK).map(Number).sort((a, b) => a - b);
+  const playedIds   = giornateIds.filter(id => now >= (GIORNATE_KICKOFF[id] || 0));
 
-  if (!giornateIds.length) {
+  if (!playedIds.length) {
     wrap.innerHTML = `<div class="empty-state"><div class="icon">📈</div><p>Il torneo non è ancora iniziato.</p></div>`;
     return;
   }
 
-  // Calcola totali e ordina per classifica attuale
+  // Calcola totali solo sulle giornate disputate (per ordinare la classifica)
   const totals = state.partecipanti
-    .map(p => ({ p, tot: giornateIds.reduce((s, gId) => s + calcolaPuntiGiornata(p.id, String(gId)), 0) }))
+    .map(p => ({ p, tot: playedIds.reduce((s, gId) => s + calcolaPuntiGiornata(p.id, String(gId)), 0) }))
     .sort((a, b) => b.tot - a.tot);
 
   const N = _graficoFilterMode === "top5" ? 5 : _graficoFilterMode === "top10" ? 10 : Infinity;
@@ -1926,6 +1924,7 @@ function renderGrafico() {
     const isMe = p.id === myPartId;
     let cum = 0;
     const data = giornateIds.map(gId => {
+      if (now < (GIORNATE_KICKOFF[gId] || 0)) return null; // giornata futura
       cum += calcolaPuntiGiornata(p.id, String(gId));
       return parseFloat(cum.toFixed(1));
     });

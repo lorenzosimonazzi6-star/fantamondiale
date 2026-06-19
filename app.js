@@ -1962,24 +1962,55 @@ function renderGrafico() {
     <div class="grafico-filter-bar">
       <div class="grafico-filter-btns">${filterBtns}${meBadge}</div>
     </div>
-    <canvas id="graficoCanvas" style="max-height:320px"></canvas>`;
+    <canvas id="graficoCanvas" style="max-height:360px"></canvas>`;
 
   wrap.querySelectorAll(".grafico-filter-btn").forEach(btn => {
     btn.addEventListener("click", () => { _graficoFilterMode = btn.dataset.mode; renderGrafico(); });
   });
 
+  // Plugin inline: label alla fine di ogni linea con anti-collisione
+  const endLabelPlugin = {
+    id: "endLabels",
+    afterDraw(chart) {
+      const ctx  = chart.ctx;
+      const area = chart.chartArea;
+      const entries = [];
+      chart.data.datasets.forEach((ds, i) => {
+        const meta = chart.getDatasetMeta(i);
+        if (meta.hidden || !meta.data.length) return;
+        const last = meta.data[meta.data.length - 1];
+        entries.push({ x: last.x, y: last.y, text: ds.label.replace("⭐ ", ""), color: ds.borderColor, bold: ds.label.startsWith("⭐") });
+      });
+      // Anti-collisione: ordina per Y e spingi i sovrapposti
+      entries.sort((a, b) => a.y - b.y);
+      const minGap = 13;
+      for (let i = 1; i < entries.length; i++) {
+        if (entries[i].y - entries[i - 1].y < minGap) entries[i].y = entries[i - 1].y + minGap;
+      }
+      entries.forEach(e => {
+        const y = Math.max(area.top + 6, Math.min(area.bottom - 6, e.y));
+        ctx.save();
+        ctx.font = `${e.bold ? "bold " : ""}11px -apple-system,sans-serif`;
+        ctx.fillStyle = e.color;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(e.text, e.x + 8, y);
+        ctx.restore();
+      });
+    }
+  };
+
   _graficoChart = new Chart(document.getElementById("graficoCanvas").getContext("2d"), {
     type: "line",
+    plugins: [endLabelPlugin],
     data: { labels, datasets },
     options: {
       responsive: true,
       maintainAspectRatio: true,
       interaction: { mode: "index", intersect: false },
+      layout: { padding: { right: 110 } },
       plugins: {
-        legend: {
-          position: "bottom",
-          labels: { color: "#8892a4", font: { size: 11 }, usePointStyle: true, pointStyleWidth: 16, boxHeight: 6, padding: 14 }
-        },
+        legend: { display: false },
         tooltip: {
           backgroundColor: "#1e2535",
           titleColor: "#e2e8f0",
@@ -1987,7 +2018,11 @@ function renderGrafico() {
           borderColor: "rgba(255,255,255,.1)",
           borderWidth: 1,
           padding: 10,
-          callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y} pt` }
+          itemSort: (a, b) => b.parsed.y - a.parsed.y,
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y} pt`,
+            labelColor: ctx => ({ borderColor: ctx.dataset.borderColor, backgroundColor: ctx.dataset.borderColor }),
+          }
         }
       },
       scales: {

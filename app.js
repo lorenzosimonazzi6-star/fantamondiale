@@ -1989,7 +1989,7 @@ function renderGrafico() {
     <div class="grafico-filter-bar">
       <div class="grafico-filter-btns">${filterBtns}${meBadge}</div>
     </div>
-    <canvas id="graficoCanvas" style="display:block;width:100%;height:${chartHeight}px"></canvas>`;
+    <div style="position:relative;height:${chartHeight}px;width:100%"><canvas id="graficoCanvas"></canvas></div>`;
 
   wrap.querySelectorAll(".grafico-filter-btn").forEach(btn => {
     btn.addEventListener("click", () => { _graficoFilterMode = btn.dataset.mode; renderGrafico(); });

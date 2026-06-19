@@ -1890,7 +1890,7 @@ function renderGrafico() {
     7: Date.parse("2026-07-11T00:00:00Z"),
     8: Date.parse("2026-07-14T00:00:00Z"),
   };
-  const now = Date.now();
+  const now       = Date.now();
   const giornateIds = Object.keys(GIORNATE_FALLBACK).map(Number).sort((a, b) => a - b);
   const playedIds   = giornateIds.filter(id => now >= (GIORNATE_KICKOFF[id] || 0));
 
@@ -1899,46 +1899,67 @@ function renderGrafico() {
     return;
   }
 
-  // Calcola totali solo sulle giornate disputate (per ordinare la classifica)
-  const totals = state.partecipanti
-    .map(p => ({ p, tot: playedIds.reduce((s, gId) => s + calcolaPuntiGiornata(p.id, String(gId)), 0) }))
-    .sort((a, b) => b.tot - a.tot);
+  const allParts = state.partecipanti;
 
-  const N = _graficoFilterMode === "top5" ? 5 : _graficoFilterMode === "top10" ? 10 : Infinity;
-  let shown = totals.slice(0, N).map(x => x.p);
-
-  // Utente loggato: sempre incluso, messo per ultimo (renderizzato sopra gli altri)
-  const myPartId = _getMyPartId?.();
-  const myPart   = myPartId ? state.partecipanti.find(p => p.id === myPartId) : null;
-  const meInTop  = myPart && shown.some(p => p.id === myPartId);
-  if (myPart && !meInTop) shown = [...shown, myPart];
-  if (myPart) {
-    shown = shown.filter(p => p.id !== myPartId);
-    shown.push(myPart); // last = rendered on top
+  // Punteggio cumulativo per ogni partecipante ad ogni giornata disputata
+  const cumScore = {}; // [partId][gId]
+  for (const p of allParts) {
+    cumScore[p.id] = {};
+    let cum = 0;
+    for (const gId of playedIds) {
+      cum += calcolaPuntiGiornata(p.id, String(gId));
+      cumScore[p.id][gId] = parseFloat(cum.toFixed(1));
+    }
   }
 
+  // Rank di ogni partecipante ad ogni giornata disputata
+  const rankAt = {}; // [partId][gId]
+  for (const gId of playedIds) {
+    const sorted = [...allParts].sort((a, b) =>
+      (cumScore[b.id][gId] ?? 0) - (cumScore[a.id][gId] ?? 0)
+    );
+    sorted.forEach((p, i) => {
+      if (!rankAt[p.id]) rankAt[p.id] = {};
+      rankAt[p.id][gId] = i + 1;
+    });
+  }
+
+  // Classifica finale per scegliere top N
+  const lastGId  = playedIds[playedIds.length - 1];
+  const totals   = allParts
+    .map(p => ({ p, rank: rankAt[p.id]?.[lastGId] ?? 9999 }))
+    .sort((a, b) => a.rank - b.rank);
+
+  const N    = _graficoFilterMode === "top5" ? 5 : _graficoFilterMode === "top10" ? 10 : allParts.length;
+  let shown  = totals.slice(0, N).map(x => x.p);
+
+  // Utente loggato: sempre incluso, messo per ultimo (renderizzato sopra)
+  const myPartId = _getMyPartId?.();
+  const myPart   = myPartId ? allParts.find(p => p.id === myPartId) : null;
+  const meInTop  = myPart && shown.some(p => p.id === myPartId);
+  if (myPart && !meInTop) shown = [...shown, myPart];
+  if (myPart) { shown = shown.filter(p => p.id !== myPartId); shown.push(myPart); }
+
+  const maxRank = Math.max(shown.length, allParts.length <= 10 ? allParts.length : N);
   const palette = ["#ff6b35","#2ecc71","#3498db","#9b59b6","#e74c3c","#f39c12","#1abc9c","#e91e8c","#00bcd4","#ff5722","#8bc34a","#607d8b"];
   const labels  = giornateIds.map(id => GIORNATE_FALLBACK[id]);
 
   const datasets = shown.map((p, ci) => {
     const isMe = p.id === myPartId;
-    let cum = 0;
-    const data = giornateIds.map(gId => {
-      if (now < (GIORNATE_KICKOFF[gId] || 0)) return null; // giornata futura
-      cum += calcolaPuntiGiornata(p.id, String(gId));
-      return parseFloat(cum.toFixed(1));
-    });
+    const data = giornateIds.map(gId =>
+      now < (GIORNATE_KICKOFF[gId] || 0) ? null : (rankAt[p.id]?.[gId] ?? null)
+    );
     const color = isMe ? "#e8ff3a" : palette[ci % palette.length];
     return {
       label: isMe ? `⭐ ${p.nome}` : p.nome,
       data,
       borderColor: color,
-      backgroundColor: color + (isMe ? "30" : "15"),
+      backgroundColor: color + "20",
       pointBackgroundColor: color,
-      pointRadius: isMe ? 5 : 3,
-      pointHoverRadius: isMe ? 8 : 6,
+      pointRadius: isMe ? 6 : 4,
+      pointHoverRadius: isMe ? 9 : 7,
       borderWidth: isMe ? 3.5 : 2,
-      tension: 0.35,
+      tension: 0,   // linee angolari — stile bump chart
       fill: false,
     };
   });
@@ -1951,7 +1972,6 @@ function renderGrafico() {
   ].map(({ mode, label }) =>
     `<button class="grafico-filter-btn${_graficoFilterMode === mode ? " grafico-filter-btn--active" : ""}" data-mode="${mode}">${label}</button>`
   ).join("");
-
   const meBadge = myPart && !meInTop
     ? `<span class="grafico-me-badge">+ ${myPart.nome} (tu)</span>` : "";
 
@@ -1961,30 +1981,35 @@ function renderGrafico() {
     <div class="grafico-filter-bar">
       <div class="grafico-filter-btns">${filterBtns}${meBadge}</div>
     </div>
-    <canvas id="graficoCanvas" style="max-height:360px"></canvas>`;
+    <canvas id="graficoCanvas" style="max-height:380px"></canvas>`;
 
   wrap.querySelectorAll(".grafico-filter-btn").forEach(btn => {
     btn.addEventListener("click", () => { _graficoFilterMode = btn.dataset.mode; renderGrafico(); });
   });
 
-  // Plugin inline: label alla fine di ogni linea con anti-collisione
+  // Plugin: label a destra del chartArea, ancorate all'ultimo rank noto
   const endLabelPlugin = {
     id: "endLabels",
     afterDraw(chart) {
       const ctx  = chart.ctx;
       const area = chart.chartArea;
       const entries = [];
-      chart.data.datasets.forEach((ds, i) => {
-        const meta = chart.getDatasetMeta(i);
-        if (meta.hidden || !meta.data.length) return;
-        const last = meta.data[meta.data.length - 1];
-        entries.push({ x: last.x, y: last.y, text: ds.label.replace("⭐ ", ""), color: ds.borderColor, bold: ds.label.startsWith("⭐") });
+      chart.data.datasets.forEach((ds, di) => {
+        const meta = chart.getDatasetMeta(di);
+        if (meta.hidden) return;
+        // Trova l'ultimo punto non-null
+        let lastPt = null;
+        for (let i = meta.data.length - 1; i >= 0; i--) {
+          if (ds.data[i] !== null) { lastPt = meta.data[i]; break; }
+        }
+        if (!lastPt) return;
+        entries.push({ y: lastPt.y, text: ds.label.replace("⭐ ", ""), color: ds.borderColor, bold: ds.label.startsWith("⭐") });
       });
-      // Anti-collisione: ordina per Y e spingi i sovrapposti
+      // Anti-collisione
       entries.sort((a, b) => a.y - b.y);
-      const minGap = 13;
+      const gap = 14;
       for (let i = 1; i < entries.length; i++) {
-        if (entries[i].y - entries[i - 1].y < minGap) entries[i].y = entries[i - 1].y + minGap;
+        if (entries[i].y - entries[i - 1].y < gap) entries[i].y = entries[i - 1].y + gap;
       }
       entries.forEach(e => {
         const y = Math.max(area.top + 6, Math.min(area.bottom - 6, e.y));
@@ -1993,7 +2018,7 @@ function renderGrafico() {
         ctx.fillStyle = e.color;
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText(e.text, e.x + 8, y);
+        ctx.fillText(e.text, area.right + 8, y);
         ctx.restore();
       });
     }
@@ -2017,16 +2042,33 @@ function renderGrafico() {
           borderColor: "rgba(255,255,255,.1)",
           borderWidth: 1,
           padding: 10,
-          itemSort: (a, b) => b.parsed.y - a.parsed.y,
+          itemSort: (a, b) => a.parsed.y - b.parsed.y, // ordine rank crescente (1° prima)
           callbacks: {
-            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y} pt`,
+            label: ctx => {
+              const name = ctx.dataset.label.replace("⭐ ", "");
+              const p    = allParts.find(x => x.nome === name);
+              const gId  = playedIds[ctx.dataIndex] ?? null;
+              const pts  = p && gId ? (cumScore[p.id]?.[gId] ?? 0) : 0;
+              return ` ${ctx.dataset.label}: ${ctx.parsed.y}° posto · ${pts} pt`;
+            },
             labelColor: ctx => ({ borderColor: ctx.dataset.borderColor, backgroundColor: ctx.dataset.borderColor }),
           }
         }
       },
       scales: {
         x: { ticks: { color: "#8892a4", font: { size: 10 } }, grid: { color: "rgba(255,255,255,.06)" } },
-        y: { ticks: { color: "#8892a4", font: { size: 10 } }, grid: { color: "rgba(255,255,255,.06)" } }
+        y: {
+          reverse: true,
+          min: 0.5,
+          max: maxRank + 0.5,
+          ticks: {
+            color: "#8892a4",
+            font: { size: 10 },
+            stepSize: 1,
+            callback: v => Number.isInteger(v) ? `${v}°` : "",
+          },
+          grid: { color: "rgba(255,255,255,.06)" }
+        }
       }
     }
   });

@@ -1967,10 +1967,8 @@ function renderGrafico() {
   const allRankVals = shown.flatMap(p => playedIds.map(gId => rankAt[p.id]?.[gId] ?? 0)).filter(r => r > 0);
   const maxRank     = allRankVals.length ? Math.max(...allRankVals) : shown.length;
 
-  // Altezza dinamica: ~24px per slot di rank + margini
   const isMobile    = window.innerWidth < 600;
-  const pxPerRank   = isMobile ? 20 : 24;
-  const chartHeight = Math.max(260, maxRank * pxPerRank + 70);
+  const chartHeight = isMobile ? 340 : 420;
   const rightPad    = isMobile ? 80 : 110;
   const labelFont   = isMobile ? 10 : 11;
 

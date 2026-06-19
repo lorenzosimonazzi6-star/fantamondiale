@@ -1964,6 +1964,17 @@ function renderGrafico() {
     };
   });
 
+  // maxRank reale: il rank più alto tra i partecipanti mostrati
+  const allRankVals = shown.flatMap(p => playedIds.map(gId => rankAt[p.id]?.[gId] ?? 0)).filter(r => r > 0);
+  const maxRank     = allRankVals.length ? Math.max(...allRankVals) : shown.length;
+
+  // Altezza dinamica: ~24px per slot di rank + margini
+  const isMobile    = window.innerWidth < 600;
+  const pxPerRank   = isMobile ? 20 : 24;
+  const chartHeight = Math.max(260, maxRank * pxPerRank + 70);
+  const rightPad    = isMobile ? 80 : 110;
+  const labelFont   = isMobile ? 10 : 11;
+
   // Barra filtri
   const filterBtns = [
     { mode: "top5",  label: "Top 5"  },
@@ -1981,7 +1992,7 @@ function renderGrafico() {
     <div class="grafico-filter-bar">
       <div class="grafico-filter-btns">${filterBtns}${meBadge}</div>
     </div>
-    <canvas id="graficoCanvas" style="max-height:380px"></canvas>`;
+    <canvas id="graficoCanvas" style="display:block;width:100%;height:${chartHeight}px"></canvas>`;
 
   wrap.querySelectorAll(".grafico-filter-btn").forEach(btn => {
     btn.addEventListener("click", () => { _graficoFilterMode = btn.dataset.mode; renderGrafico(); });
@@ -1997,7 +2008,6 @@ function renderGrafico() {
       chart.data.datasets.forEach((ds, di) => {
         const meta = chart.getDatasetMeta(di);
         if (meta.hidden) return;
-        // Trova l'ultimo punto non-null
         let lastPt = null;
         for (let i = meta.data.length - 1; i >= 0; i--) {
           if (ds.data[i] !== null) { lastPt = meta.data[i]; break; }
@@ -2005,20 +2015,19 @@ function renderGrafico() {
         if (!lastPt) return;
         entries.push({ y: lastPt.y, text: ds.label.replace("⭐ ", ""), color: ds.borderColor, bold: ds.label.startsWith("⭐") });
       });
-      // Anti-collisione
       entries.sort((a, b) => a.y - b.y);
-      const gap = 14;
+      const gap = labelFont + 3;
       for (let i = 1; i < entries.length; i++) {
         if (entries[i].y - entries[i - 1].y < gap) entries[i].y = entries[i - 1].y + gap;
       }
       entries.forEach(e => {
         const y = Math.max(area.top + 6, Math.min(area.bottom - 6, e.y));
         ctx.save();
-        ctx.font = `${e.bold ? "bold " : ""}11px -apple-system,sans-serif`;
+        ctx.font = `${e.bold ? "bold " : ""}${labelFont}px -apple-system,sans-serif`;
         ctx.fillStyle = e.color;
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText(e.text, area.right + 8, y);
+        ctx.fillText(e.text, area.right + 6, y);
         ctx.restore();
       });
     }
@@ -2030,9 +2039,9 @@ function renderGrafico() {
     data: { labels, datasets },
     options: {
       responsive: true,
-      maintainAspectRatio: true,
+      maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
-      layout: { padding: { right: 110 } },
+      layout: { padding: { right: rightPad } },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -2042,28 +2051,29 @@ function renderGrafico() {
           borderColor: "rgba(255,255,255,.1)",
           borderWidth: 1,
           padding: 10,
-          itemSort: (a, b) => a.parsed.y - b.parsed.y, // ordine rank crescente (1° prima)
+          itemSort: (a, b) => a.parsed.y - b.parsed.y,
           callbacks: {
             label: ctx => {
               const name = ctx.dataset.label.replace("⭐ ", "");
               const p    = allParts.find(x => x.nome === name);
               const gId  = playedIds[ctx.dataIndex] ?? null;
               const pts  = p && gId ? (cumScore[p.id]?.[gId] ?? 0) : 0;
-              return ` ${ctx.dataset.label}: ${ctx.parsed.y}° posto · ${pts} pt`;
+              return ` ${ctx.dataset.label}: ${ctx.parsed.y}° · ${pts} pt`;
             },
             labelColor: ctx => ({ borderColor: ctx.dataset.borderColor, backgroundColor: ctx.dataset.borderColor }),
           }
         }
       },
       scales: {
-        x: { ticks: { color: "#8892a4", font: { size: 10 } }, grid: { color: "rgba(255,255,255,.06)" } },
+        x: { ticks: { color: "#8892a4", font: { size: isMobile ? 9 : 10 }, maxRotation: isMobile ? 45 : 0 }, grid: { color: "rgba(255,255,255,.06)" } },
         y: {
+          position: "left",
           reverse: true,
           min: 0.5,
           max: maxRank + 0.5,
           ticks: {
             color: "#8892a4",
-            font: { size: 10 },
+            font: { size: isMobile ? 9 : 10 },
             stepSize: 1,
             callback: v => Number.isInteger(v) ? `${v}°` : "",
           },

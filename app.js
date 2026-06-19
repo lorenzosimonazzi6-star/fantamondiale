@@ -1940,7 +1940,6 @@ function renderGrafico() {
   if (myPart && !meInTop) shown = [...shown, myPart];
   if (myPart) { shown = shown.filter(p => p.id !== myPartId); shown.push(myPart); }
 
-  const maxRank = Math.max(shown.length, allParts.length <= 10 ? allParts.length : N);
   const palette = ["#ff6b35","#2ecc71","#3498db","#9b59b6","#e74c3c","#f39c12","#1abc9c","#e91e8c","#00bcd4","#ff5722","#8bc34a","#607d8b"];
   const labels  = giornateIds.map(id => GIORNATE_FALLBACK[id]);
 

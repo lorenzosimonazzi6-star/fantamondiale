@@ -2421,8 +2421,14 @@ function renderSostituzioni() {
 
   // ── Finestre ──
   const finestreHtml = FINESTRE.map(f => {
-    const ruoliUsati = getRuoliUsatiInFinestra(p.id, f.id);
-    const ruoliDisp  = Object.keys(RUOLI).filter(r => !ruoliUsati.includes(r));
+    const ruoliUsatiQuesta = getRuoliUsatiInFinestra(p.id, f.id);
+    // Un ruolo può essere cambiato una sola volta in totale: escludi ruoli usati in altre finestre
+    const ruoliUsatiAltre = FINESTRE
+      .filter(f2 => f2.id !== f.id)
+      .flatMap(f2 => (sostEffective[f2.id] || []).map(s => s.ruolo));
+    const ruoliEsclusiAdmin = new Set([...ruoliUsatiQuesta, ...ruoliUsatiAltre]);
+    const ruoliUsati = ruoliUsatiQuesta; // per badge (solo questa finestra)
+    const ruoliDisp  = Object.keys(RUOLI).filter(r => !ruoliEsclusiAdmin.has(r));
     const limitRagg  = totUsate >= MAX_SOST_TOTALI;
     const key        = `${p.id}_${f.id}`;
     const isAperta   = !!_finestreAperte[key];
@@ -4704,14 +4710,21 @@ function renderSostSelfService() {
   // Form nuova sostituzione (solo se finestra aperta e rimanenti > 0, oppure in edit mode)
   let formHtml = "";
   if (finestraId && (rimanenti > 0 || editMode) && rosaBase) {
-    // Ruoli usati nella finestra, escludendo quello che si sta modificando
+    // Ruoli usati nella finestra corrente, escludendo quello in editing
     const sostFinestra = mySost[finestraId] || [];
-    const ruoliUsatiInFinestra = sostFinestra
+    const ruoliUsatiQuesta = sostFinestra
       .map((s, i) => (editMode && _sostEditMode.idx === i) ? null : s.ruolo)
       .filter(Boolean);
 
+    // Ruoli già usati in altre finestre (un ruolo può essere cambiato una sola volta in totale)
+    const allSostEff = getSostEffective(partId);
+    const ruoliUsatiAltre = Object.entries(allSostEff)
+      .filter(([fId]) => Number(fId) !== finestraId)
+      .flatMap(([, sosts]) => (sosts || []).map(s => s.ruolo));
+
+    const ruoliEsclusi = new Set([...ruoliUsatiQuesta, ...ruoliUsatiAltre]);
     const ruoliDisponibili = Object.entries(ROSA_REQUISITI)
-      .filter(([r]) => !ruoliUsatiInFinestra.includes(r))
+      .filter(([r]) => !ruoliEsclusi.has(r))
       .map(([r]) => r);
 
     if (ruoliDisponibili.length === 0) {

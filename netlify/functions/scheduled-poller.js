@@ -264,7 +264,7 @@ function resolvePlayerName(sofaName, nationIndex, nationAliases) {
   {
     const lnMatches = [];
     for (const [normDb, dbName] of Object.entries(nationIndex)) {
-      if (lastName(normDb) === sofaLast && sofaLast.length >= 4) {
+      if (lastName(normDb) === sofaLast && sofaLast.length >= 3) {
         lnMatches.push({ normDb, dbName });
       }
     }

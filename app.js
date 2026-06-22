@@ -3725,6 +3725,16 @@ async function importFromSofascore(eventId, home, away, gId, btnEl) {
           if (side === "home") countHome++; else countAway++;
         }
       }
+      // Giocatori assenti dalla formazione (infortunati, non convocati) → SV
+      if (players.length > 0) {
+        for (const g of (globalState.giocatoriSquadra?.[nazione] || [])) {
+          if (!g?.nome) continue;
+          const key = safeKey(g.nome);
+          if (!globalState.voti[nazione][gId][key]) {
+            globalState.voti[nazione][gId][key] = { sv: true, source: "sofascore" };
+          }
+        }
+      }
     }
     saveGlobalState();
     toast(`✓ Importati: ${countHome} voti ${home} · ${countAway} voti ${away}`);

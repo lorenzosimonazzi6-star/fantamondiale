@@ -1910,6 +1910,12 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 .stats-scorer-sub  { font-size: 11px; color: var(--text2); white-space: nowrap; }
 .stats-scorer-pts  { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 700; color: var(--accent); min-width: 44px; text-align: right; }
 
+/* SV per partecipante */
+.stats-sv-count      { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 700; min-width: 32px; text-align: right; }
+.stats-sv-zero       { color: var(--text2); }
+.stats-sv-mid        { color: var(--orange, #f59e0b); }
+.stats-sv-high       { color: var(--accent2); }
+
 /* Tracker sostituzioni */
 .stats-sost-list { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .stats-sost-row  { padding: 16px; background: rgba(0,0,0,0.15); border-radius: 10px; }

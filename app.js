@@ -655,7 +655,7 @@ function renderStats() {
 
   // ── Scoring stats ────────────────────────────────────────────
   const hasVoti  = Object.keys(globalState.voti || {}).length > 0;
-  let topScorers = [], topCapScorers = [];
+  let topScorers = [], topCapScorers = [], svPerPart = [];
 
   if (hasVoti) {
     // Giocatori più redditizi: punteggio base (senza bonus capitano)
@@ -683,6 +683,30 @@ function renderStats() {
         if (pts > _capMap[capNome].pts) _capMap[capNome].pts = pts;
       });
     topCapScorers = Object.values(_capMap).sort((a, b) => b.pts - a.pts);
+
+    // SV per partecipante
+    const giornateConVoti = new Set();
+    for (const naz of Object.values(globalState.voti)) {
+      for (const gId of Object.keys(naz)) giornateConVoti.add(gId);
+    }
+    for (const p of parts) {
+      let svCount = 0;
+      for (const gId of giornateConVoti) {
+        const rosa = getEffectiveRosa(p.id, gId) || state.rose[p.id];
+        if (!rosa) continue;
+        for (const [, arr] of Object.entries(rosa)) {
+          if (!Array.isArray(arr)) continue;
+          for (const g of arr) {
+            if (!g?.nome) continue;
+            const naz = normalizeNazione(g.nazione || "");
+            const entry = globalState.voti[naz]?.[gId]?.[safeKey(g.nome)];
+            if (entry?.sv) svCount++;
+          }
+        }
+      }
+      svPerPart.push({ p, svCount });
+    }
+    svPerPart.sort((a, b) => b.svCount - a.svCount || a.p.nome.localeCompare(b.p.nome));
   }
 
   // ── HTML ─────────────────────────────────────────────────────
@@ -793,6 +817,24 @@ function renderStats() {
                   </div>
                 `).join("")}
               </div>`
+        }
+      </div>
+
+      <!-- SV per partecipante -->
+      <div class="stats-card stats-card--wide">
+        <h3 class="stats-card-title">🚑 Giocatori SV per partecipante</h3>
+        ${!hasVoti
+          ? `<p class="hint">Disponibile dopo l'inserimento dei primi voti.</p>`
+          : `<div class="stats-scorer-grid">
+              ${svPerPart.map((item, i) => {
+                const cls = item.svCount === 0 ? "stats-sv-zero" : item.svCount <= 3 ? "stats-sv-mid" : "stats-sv-high";
+                return `<div class="stats-scorer-row">
+                  <span class="stats-rank-num">${i + 1}</span>
+                  <span class="stats-scorer-name">${item.p.nome}</span>
+                  <span class="stats-sv-count ${cls}">${item.svCount}</span>
+                </div>`;
+              }).join("")}
+            </div>`
         }
       </div>
 

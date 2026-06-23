@@ -655,7 +655,7 @@ function renderStats() {
 
   // ── Scoring stats ────────────────────────────────────────────
   const hasVoti  = Object.keys(globalState.voti || {}).length > 0;
-  let topScorers = [], topCapScorers = [], svPerPart = [];
+  let topScorers = [], topCapScorers = [], svPerPart = [], bonusMalusPerPart = [];
 
   if (hasVoti) {
     // Giocatori più redditizi: punteggio base (senza bonus capitano)
@@ -707,6 +707,29 @@ function renderStats() {
       svPerPart.push({ p, svCount });
     }
     svPerPart.sort((a, b) => b.svCount - a.svCount || a.p.nome.localeCompare(b.p.nome));
+
+    // Bonus e malus per partecipante
+    for (const p of parts) {
+      let totalBonus = 0, totalMalus = 0;
+      for (const gId of giornateConVoti) {
+        const rosa = getEffectiveRosa(p.id, gId) || state.rose[p.id];
+        if (!rosa) continue;
+        for (const [ruolo, arr] of Object.entries(rosa)) {
+          if (!Array.isArray(arr)) continue;
+          for (const g of arr) {
+            if (!g?.nome) continue;
+            const naz = normalizeNazione(g.nazione || "");
+            const entry = globalState.voti[naz]?.[gId]?.[safeKey(g.nome)];
+            if (!entry || entry.sv) continue;
+            const { bonus, malus } = calcFlagsSeparati(entry.flags || {}, ruolo);
+            totalBonus = Math.round((totalBonus + bonus) * 10) / 10;
+            totalMalus = Math.round((totalMalus + malus) * 10) / 10;
+          }
+        }
+      }
+      bonusMalusPerPart.push({ p, totalBonus, totalMalus });
+    }
+    bonusMalusPerPart.sort((a, b) => b.totalBonus - a.totalBonus || a.p.nome.localeCompare(b.p.nome));
   }
 
   // ── HTML ─────────────────────────────────────────────────────
@@ -834,6 +857,29 @@ function renderStats() {
                   <span class="stats-sv-count ${cls}">${item.svCount}</span>
                 </div>`;
               }).join("")}
+            </div>`
+        }
+      </div>
+
+      <!-- Bonus e malus per partecipante -->
+      <div class="stats-card stats-card--wide">
+        <h3 class="stats-card-title">⚡ Bonus e malus per partecipante</h3>
+        ${!hasVoti
+          ? `<p class="hint">Disponibile dopo l'inserimento dei primi voti.</p>`
+          : `<div class="stats-bm-grid">
+              <div class="stats-bm-header">
+                <span></span><span></span>
+                <span class="stats-bm-col-label bns">Bns</span>
+                <span class="stats-bm-col-label mls">Mls</span>
+              </div>
+              ${bonusMalusPerPart.map((item, i) => `
+                <div class="stats-bm-row">
+                  <span class="stats-rank-num">${i + 1}</span>
+                  <span class="stats-bm-nome">${item.p.nome}</span>
+                  <span class="stats-bm-bns">+${item.totalBonus.toFixed(1)}</span>
+                  <span class="stats-bm-mls">${item.totalMalus > 0 ? `-${item.totalMalus.toFixed(1)}` : "–"}</span>
+                </div>
+              `).join("")}
             </div>`
         }
       </div>

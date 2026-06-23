@@ -1916,6 +1916,17 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 .stats-sv-mid        { color: var(--orange, #f59e0b); }
 .stats-sv-high       { color: var(--accent2); }
 
+/* Bonus/malus per partecipante */
+.stats-bm-grid        { display: grid; grid-template-columns: 20px 1fr 54px 54px; gap: 6px 8px; align-items: center; }
+.stats-bm-header      { display: contents; }
+.stats-bm-col-label   { font-size: 11px; color: var(--text2); font-weight: 700; text-transform: uppercase; text-align: right; }
+.stats-bm-col-label.bns { color: var(--accent); }
+.stats-bm-col-label.mls { color: var(--accent2); }
+.stats-bm-row         { display: contents; }
+.stats-bm-nome        { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats-bm-bns         { font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 700; color: var(--accent); text-align: right; }
+.stats-bm-mls         { font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 700; color: var(--accent2); text-align: right; }
+
 /* Tracker sostituzioni */
 .stats-sost-list { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .stats-sost-row  { padding: 16px; background: rgba(0,0,0,0.15); border-radius: 10px; }

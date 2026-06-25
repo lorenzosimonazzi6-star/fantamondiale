@@ -466,6 +466,16 @@ async function parseLineups(lineups, incidents, match, playerIndex, playerAliase
         result[nazione][resolvedName] = { v: rating, sv: false, flags, source: "sofascore" };
       }
     }
+
+    // Giocatori assenti dalla convocazione (infortuni, squalifiche) → SV automatico
+    if (players.length > 0 && playerIndex?.[nazione]) {
+      for (const dbName of Object.values(playerIndex[nazione])) {
+        if (result[nazione][dbName] === undefined) {
+          result[nazione][dbName] = { sv: true, source: "sofascore-absent" };
+          console.log(`[poller] 🏥 assente dalla conv.: "${dbName}" (${nazione}) → SV`);
+        }
+      }
+    }
   }
   return result;
 }
@@ -479,6 +489,10 @@ async function writeVoti(db, giornata, votiNuovi) {
       const ref  = db.ref(`global/voti/${nazione}/${giornata}/${safeKey(nome)}`);
       const snap = await ref.once("value");
       const existing = snap.val() || {};
+      // Assenti: non sovrascrivere se esiste già un voto o SV (manuale o da import precedente)
+      if (dati.source === "sofascore-absent" && (existing.v !== undefined || existing.sv !== undefined)) {
+        continue;
+      }
       // Preserva flags solo se modificati manualmente dal superadmin
       const useExistingFlags = existing.flags &&
         Object.keys(existing.flags).length > 0 &&

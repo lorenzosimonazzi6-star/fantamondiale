@@ -97,7 +97,7 @@ function getFlagsForRuolo(ruolo) {
 
 // ── STATE ────────────────────────────────────────────────────
 function defaultLegaState(){return{partecipanti:[],rose:{},giocatoriSquadra:{},sostituzioni:{},pwdHash:null,_updatedAt:0};}
-function defaultGlobalState(){return{voti:{},giornataCorrente:"1",giocatoriSquadra:{},nazionaliEliminate:[],_updatedAt:0};}
+function defaultGlobalState(){return{voti:{},giornataCorrente:"1",giocatoriSquadra:{},nazionaliEliminate:{},_updatedAt:0};}
 function defaultState(){return defaultLegaState();}
 
 // Garantisce che lo state abbia sempre tutti i campi necessari (es. dopo sync Firebase)
@@ -119,13 +119,28 @@ function sanitizeGlobalState(s){
   if(!s.giornataCorrente)s.giornataCorrente="1";
   if(!s.giocatoriSquadra||typeof s.giocatoriSquadra!="object")s.giocatoriSquadra={};
   normalizeGiocatoriSquadra(s.giocatoriSquadra); // fix alias nomi (es. Congo → RD Congo)
-  if(!Array.isArray(s.nazionaliEliminate))s.nazionaliEliminate=[];
+  // Accetta sia il vecchio formato array sia il nuovo oggetto { naz: giornataElim }
+  if (Array.isArray(s.nazionaliEliminate)) {
+    const migrated = {};
+    for (const naz of s.nazionaliEliminate) migrated[naz] = "3";
+    s.nazionaliEliminate = migrated;
+  } else if (typeof s.nazionaliEliminate !== "object" || s.nazionaliEliminate === null) {
+    s.nazionaliEliminate = {};
+  }
   if(!s._updatedAt)s._updatedAt=0;
   return s;
 }
 
-function isNazioneEliminata(naz){
-  return Array.isArray(globalState.nazionaliEliminate) && globalState.nazionaliEliminate.includes(naz);
+// forGiornata: se passato, la nazione è "eliminata" solo nelle giornate successive a quella di eliminazione.
+// Se omesso, restituisce true se la nazione è comunque segnata come eliminata (utile per banner globali).
+function isNazioneEliminata(naz, forGiornata) {
+  const elim = globalState.nazionaliEliminate;
+  if (!elim) return false;
+  if (Array.isArray(elim)) return elim.includes(naz); // legacy
+  if (typeof elim !== "object") return false;
+  if (!(naz in elim)) return false;
+  if (forGiornata === undefined || forGiornata === null) return true;
+  return Number(forGiornata) > Number(elim[naz]);
 }
 function sanitizeState(s){return sanitizeLegaState(s);}
 
@@ -1089,7 +1104,7 @@ function buildGiornata() {
                 : `<span class="cap-star" title="${t('common.captain')}">⭐</span>`)
             : "";
 
-          const elimNaz = isNazioneEliminata(g.nazione);
+          const elimNaz = isNazioneEliminata(g.nazione, gId);
           const elimStyle = elimNaz ? "opacity:.45;text-decoration:line-through;" : "";
           const elimBadge = elimNaz ? ' <span title="Nazionale eliminata" style="font-size:10px;text-decoration:none;display:inline-block">🚫</span>' : "";
 
@@ -1244,7 +1259,7 @@ function renderVotiTable() {
   if (!naz) { wrap.innerHTML=`<div class="empty-state"><div class="icon">📋</div><p>Seleziona una squadra.</p></div>`; banner.style.display="none"; return; }
 
   const giocatori = getGiocatoriNazione(naz);
-  const nazElim   = isNazioneEliminata(naz);
+  const nazElim   = isNazioneEliminata(naz, gId);
   const isEdit    = votiUnlocked && !nazElim;
   const savedVoti = (globalState.voti[naz]||{})[gId]||{};
 
@@ -3573,36 +3588,51 @@ function renderSuperadminPage() {
   // ── NAZIONALI ELIMINATE ──────────────────────────────────────
   const elimGrid = document.getElementById("superEliminateGrid");
   if (elimGrid) {
-    const eliminate = globalState.nazionaliEliminate || [];
+    const eliminate = globalState.nazionaliEliminate || {};
+    const ELIM_OPZIONI = [
+      { value: "",  label: "— Non eliminata —" },
+      { value: "3", label: "Gironi (out dopo G3)" },
+      { value: "4", label: "Sedicesimi (out dopo G4)" },
+      { value: "5", label: "Ottavi (out dopo G5)" },
+      { value: "6", label: "Quarti (out dopo G6)" },
+      { value: "7", label: "Semifinali (out dopo G7)" },
+    ];
+    const optsHtml = ELIM_OPZIONI.map(o => `<option value="${o.value}">${o.label}</option>`).join("");
     let gridHtml = "";
     for (const [girone, nazionali] of Object.entries(GIRONI)) {
       for (const naz of nazionali) {
-        const checked = eliminate.includes(naz);
-        gridHtml += `<label class="elim-check-label${checked ? " elim-active" : ""}" style="display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid ${checked ? "var(--red)" : "var(--border)"};background:${checked ? "rgba(239,68,68,.1)" : "rgba(255,255,255,.03)"};border-radius:8px;cursor:pointer;font-size:13px;transition:all .15s">
-          <input type="checkbox" data-naz="${naz}" ${checked ? "checked" : ""} style="accent-color:#ef4444;width:14px;height:14px">
-          <span style="flex:1;${checked ? "text-decoration:line-through;opacity:.6" : ""}">${naz}</span>
-          <span style="font-size:10px;color:var(--text2)">G.${girone}</span>
-        </label>`;
+        const val = eliminate[naz] || "";
+        const isElim = !!val;
+        gridHtml += `<div class="elim-check-label${isElim ? " elim-active" : ""}" style="display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid ${isElim ? "var(--red)" : "var(--border)"};background:${isElim ? "rgba(239,68,68,.1)" : "rgba(255,255,255,.03)"};border-radius:8px;font-size:13px;transition:all .15s">
+          <span style="flex:1;${isElim ? "text-decoration:line-through;opacity:.6" : ""}">${naz}</span>
+          <span style="font-size:10px;color:var(--text2);margin-right:4px">G${girone}</span>
+          <select class="elim-sel" data-naz="${naz}" style="font-size:12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:2px 4px">
+            ${optsHtml}
+          </select>
+        </div>`;
       }
     }
     elimGrid.innerHTML = gridHtml;
-    elimGrid.querySelectorAll("input[data-naz]").forEach(cb => {
-      cb.addEventListener("change", function() {
-        const lbl = this.closest("label");
-        const span = lbl.querySelector("span");
-        if (this.checked) {
-          lbl.style.borderColor = "var(--red)"; lbl.style.background = "rgba(239,68,68,.1)";
-          if (span) { span.style.textDecoration = "line-through"; span.style.opacity = ".6"; }
-        } else {
-          lbl.style.borderColor = "var(--border)"; lbl.style.background = "rgba(255,255,255,.03)";
-          if (span) { span.style.textDecoration = ""; span.style.opacity = ""; }
-        }
+    // Set current values and bind change styling
+    elimGrid.querySelectorAll("select.elim-sel").forEach(sel => {
+      sel.value = eliminate[sel.dataset.naz] || "";
+      sel.addEventListener("change", function() {
+        const row = this.closest("div");
+        const nameSpan = row.querySelector("span");
+        const isElim = !!this.value;
+        row.style.borderColor = isElim ? "var(--red)" : "var(--border)";
+        row.style.background  = isElim ? "rgba(239,68,68,.1)" : "rgba(255,255,255,.03)";
+        if (nameSpan) { nameSpan.style.textDecoration = isElim ? "line-through" : ""; nameSpan.style.opacity = isElim ? ".6" : ""; }
       });
     });
     document.getElementById("btnSuperSalvaEliminate")?.addEventListener("click", () => {
-      globalState.nazionaliEliminate = [...elimGrid.querySelectorAll("input[data-naz]:checked")].map(cb => cb.dataset.naz);
+      const newElim = {};
+      elimGrid.querySelectorAll("select.elim-sel").forEach(sel => {
+        if (sel.value) newElim[sel.dataset.naz] = sel.value;
+      });
+      globalState.nazionaliEliminate = newElim;
       saveGlobalState();
-      toast(`✓ ${globalState.nazionaliEliminate.length} nazionali segnate come eliminate`);
+      toast(`✓ ${Object.keys(newElim).length} nazionali segnate come eliminate`);
     });
   }
 
@@ -4009,7 +4039,7 @@ function renderSuperVotiTable() {
   const gId = document.getElementById("superSelectGiornata")?.value;
   const wrap = document.getElementById("superVotiTable"); if (!wrap) return;
   if (!naz) { wrap.innerHTML = '<div class="empty-state"><p>Seleziona una squadra.</p></div>'; return; }
-  if (isNazioneEliminata(naz)) {
+  if (isNazioneEliminata(naz, gId)) {
     wrap.insertAdjacentHTML("beforebegin", `<div id="superElimBanner" style="background:rgba(239,68,68,.12);border:1px solid #ef4444;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#fca5a5">🚫 <strong>${naz}</strong> è eliminata — i voti sono bloccati per gli admin lega. Qui puoi comunque fare correzioni.</div>`);
   } else {
     document.getElementById("superElimBanner")?.remove();

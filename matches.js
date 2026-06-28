@@ -88,7 +88,7 @@ const MATCHES = {
     { eventId: "12813012", home: "Brasile",          away: "Giappone",      kickoff: "2026-06-29T17:00:00Z" },
     { eventId: "12813014", home: "Germania",         away: "Paraguay",      kickoff: "2026-06-29T20:30:00Z" },
     { eventId: "12812998", home: "Olanda",           away: "Marocco",       kickoff: "2026-06-30T01:00:00Z" },
-    { eventId: "TODO",     home: "Costa d'Avorio",  away: "Norvegia",      kickoff: "2026-06-30T17:00:00Z" }, // ⚠️ ID duplicato con Olanda-Marocco — da correggere
+    { eventId: "12812989", home: "Costa d'Avorio",  away: "Norvegia",      kickoff: "2026-06-30T17:00:00Z" },
     { eventId: "12812995", home: "Francia",          away: "Svezia",        kickoff: "2026-06-30T21:00:00Z" },
     { eventId: "12813001", home: "Messico",          away: "Ecuador",       kickoff: "2026-07-01T01:00:00Z" },
     { eventId: "12813020", home: "Inghilterra",      away: "RD Congo",      kickoff: "2026-07-01T16:00:00Z" },

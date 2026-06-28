@@ -82,8 +82,25 @@ const MATCHES = {
     { eventId: "15186747", home: "Algeria",          away: "Austria",         kickoff: "2026-06-28T02:00:00Z" },
     { eventId: "15186734", home: "Giordania",        away: "Argentina",       kickoff: "2026-06-28T02:00:00Z" },
   ],
-  // Fasi ad eliminazione — da aggiungere quando escono i link
-  "4": [], // Sedicesimi
+  // ── SEDICESIMI DI FINALE ─────────────────────────────────────
+  "4": [
+    { eventId: "12813000", home: "Sudafrica",       away: "Canada",        kickoff: "2026-06-28T19:00:00Z" },
+    { eventId: "12813012", home: "Brasile",          away: "Giappone",      kickoff: "2026-06-29T17:00:00Z" },
+    { eventId: "12813014", home: "Germania",         away: "Paraguay",      kickoff: "2026-06-29T20:30:00Z" },
+    { eventId: "12812998", home: "Olanda",           away: "Marocco",       kickoff: "2026-06-30T01:00:00Z" },
+    { eventId: "TODO",     home: "Costa d'Avorio",  away: "Norvegia",      kickoff: "2026-06-30T17:00:00Z" }, // ⚠️ ID duplicato con Olanda-Marocco — da correggere
+    { eventId: "12812995", home: "Francia",          away: "Svezia",        kickoff: "2026-06-30T21:00:00Z" },
+    { eventId: "12813001", home: "Messico",          away: "Ecuador",       kickoff: "2026-07-01T01:00:00Z" },
+    { eventId: "12813020", home: "Inghilterra",      away: "RD Congo",      kickoff: "2026-07-01T16:00:00Z" },
+    { eventId: "12813013", home: "Belgio",           away: "Senegal",       kickoff: "2026-07-01T20:00:00Z" },
+    { eventId: "12812992", home: "USA",              away: "Bosnia",        kickoff: "2026-07-02T00:00:00Z" },
+    { eventId: "12813004", home: "Spagna",           away: "Austria",       kickoff: "2026-07-02T19:00:00Z" },
+    { eventId: "12812997", home: "Portogallo",       away: "Croazia",       kickoff: "2026-07-02T23:00:00Z" },
+    { eventId: "12813019", home: "Svizzera",         away: "Algeria",       kickoff: "2026-07-03T03:00:00Z" },
+    { eventId: "12813018", home: "Australia",        away: "Egitto",        kickoff: "2026-07-03T18:00:00Z" },
+    { eventId: "12812999", home: "Argentina",        away: "Capo Verde",    kickoff: "2026-07-03T22:00:00Z" },
+    { eventId: "12813011", home: "Colombia",         away: "Ghana",         kickoff: "2026-07-04T01:30:00Z" },
+  ], // Sedicesimi
   "5": [], // Ottavi
   "6": [], // Quarti
   "7": [], // Semifinali

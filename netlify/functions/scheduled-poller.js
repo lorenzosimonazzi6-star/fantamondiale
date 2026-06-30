@@ -578,6 +578,18 @@ exports.handler = async function () {
       continue;
     }
 
+    // Eliminatorie in fase extended: salta se la partita è andata ai supplementari.
+    // La finestra live (150 min) copre già tutto l'ET; l'extended serve solo
+    // per partite finite nei 90' dove Sofascore finalizza i rating dopo il fischio.
+    if (isElim && match.phase === "extended") {
+      const etSnap = await db.ref(`pollerState/${match.eventId}/etDetected`).once("value");
+      if (etSnap.val()) {
+        console.log(`[poller] ⏭ ${match.home}-${match.away}: ET rilevato → skip extended`);
+        results.push(`⏭ ${match.home}-${match.away}: ET → no extended`);
+        continue;
+      }
+    }
+
     // Determina intervallo di polling in base alla fase e all'eventuale ET rilevato
     let intervalMs = POLLING_LIVE_MS;
     if (match.phase === "extended") {

@@ -123,7 +123,7 @@ const MATCHES = {
 
 const GIORNATE_ELIMINATORIE = new Set(["4","5","6","7","8"]);
 const FINESTRA_GIRONI_MS    = 135 * 60 * 1000; // 2h15m — finestra attiva gironi
-const FINESTRA_ELIM_MS      = 150 * 60 * 1000; // 2h30m — finestra attiva eliminatorie (copre ET)
+const FINESTRA_ELIM_MS      = 180 * 60 * 1000; // 3h — finestra attiva eliminatorie (copre ET + rigori)
 const FINESTRA_EXTENDED_MS  =   7 * 60 * 60 * 1000; // 7h extra dopo fine finestra attiva
 
 const POLLING_LIVE_MS       =  15 * 60 * 1000; // 15 min — live normale

@@ -40,7 +40,7 @@ exports.handler = async function (event) {
       }
     }
 
-    const result = parseLineupsWithIncidents(lineups, incidents, home, away, playerIndex, playerAliases);
+    const result = parseLineupsWithIncidents(lineups, filterPreShootoutIncidents(incidents), home, away, playerIndex, playerAliases);
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
@@ -188,6 +188,20 @@ function mapPosition(pos) {
   if (["M","MIDFIELDER","MC","ML","MR","AM","DM"].includes(p)) return "C";
   if (["F","FORWARD","ATTACKER","ST","SS","LW","RW"].includes(p)) return "A";
   return "C";
+}
+
+// Rimuove gli incident della lotteria dei rigori prima del parsing,
+// così flags e conteggi riflettono solo i 120' di gioco.
+function filterPreShootoutIncidents(incidents) {
+  const shootoutPeriods = new Set(["shootout", "penalties"]);
+  const filtered = (incidents?.incidents || []).filter(inc => {
+    const period = (inc.period || "").toLowerCase();
+    if (shootoutPeriods.has(period)) return false;
+    if (inc.incidentClass === "shootout" || inc.incidentClass === "penaltyShootout") return false;
+    if (inc.incidentType === "penaltyShootout") return false;
+    return true;
+  });
+  return { ...incidents, incidents: filtered };
 }
 
 function parseCardsFromIncidents(incidents) {

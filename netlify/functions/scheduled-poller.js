@@ -214,6 +214,20 @@ function detectShootout(incidents) {
   return false;
 }
 
+// Rimuove dagli incidents tutti gli eventi appartenenti alla lotteria dei rigori,
+// così i voti scritti al momento del freeze riflettono solo i 120' di gioco.
+function filterPreShootoutIncidents(incidents) {
+  const shootoutPeriods = new Set(["shootout", "penalties"]);
+  const filtered = (incidents?.incidents || []).filter(inc => {
+    const period = (inc.period || "").toLowerCase();
+    if (shootoutPeriods.has(period)) return false;
+    if (inc.incidentClass === "shootout" || inc.incidentClass === "penaltyShootout") return false;
+    if (inc.incidentType === "penaltyShootout") return false;
+    return true;
+  });
+  return { ...incidents, incidents: filtered };
+}
+
 // ── NAME NORMALISATION ─────────────────────────────────────
 // Normalizza rimuovendo accenti e punteggiatura ma mantenendo gli spazi.
 // Es. "A. González" → "a gonzalez",  "Armando González" → "armando gonzalez"
@@ -587,11 +601,14 @@ exports.handler = async function () {
         fetchRapidAPI(`/matches/get-incidents?matchId=${match.eventId}`),
       ]);
 
-      // Eliminatorie: rileva rigori → congela senza scrivere voti
+      // Eliminatorie: rigori rilevati → scrivi voti finali dei 120' poi congela
       if (isElim && detectShootout(incidents)) {
+        const incidentsET = filterPreShootoutIncidents(incidents);
+        const votiET = await parseLineups(lineups, incidentsET, match, playerIndex, playerAliases);
+        await writeVoti(db, match.giornata, votiET);
         await freezeMatch(db, match.eventId);
-        results.push(`⚠️ ${match.home}-${match.away}: rigori rilevati → congelato`);
-        console.log(`[poller] ⚠️ ${match.home}-${match.away}: shootout rilevato, voti NON aggiornati`);
+        results.push(`⚠️ ${match.home}-${match.away}: rigori → voti 120' scritti, congelato`);
+        console.log(`[poller] ⚠️ ${match.home}-${match.away}: shootout rilevato, voti 120' scritti e congelati`);
         continue;
       }
 

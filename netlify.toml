@@ -60,6 +60,6 @@
   status = 301
   force  = true
 
-# Scheduled function — cron */15 per gironi; da portare a */5 per eliminatorie (ET detection)
+# Scheduled function — cron ogni minuto; shouldPoll guard gestisce la frequenza per fase
 [functions."scheduled-poller"]
-  schedule = "*/15 * * * *"
+  schedule = "*/1 * * * *"

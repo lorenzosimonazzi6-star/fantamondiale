@@ -126,8 +126,8 @@ const FINESTRA_GIRONI_MS    = 135 * 60 * 1000; // 2h15m — finestra attiva giro
 const FINESTRA_ELIM_MS      = 150 * 60 * 1000; // 2h30m — finestra attiva eliminatorie (copre ET)
 const FINESTRA_EXTENDED_MS  =   7 * 60 * 60 * 1000; // 7h extra dopo fine finestra attiva
 
-const POLLING_LIVE_MS       =  15 * 60 * 1000; // 15 min — live normale (cron */5, guard a 15)
-const POLLING_ET_MS         =   5 * 60 * 1000; // 5 min  — supplementari rilevati
+const POLLING_LIVE_MS       =  15 * 60 * 1000; // 15 min — live normale
+const POLLING_ET_MS         =   1 * 60 * 1000; // 1 min  — supplementari rilevati (cron */1)
 const POLLING_EXTENDED_MS   =  60 * 60 * 1000; // 60 min — fase estesa post-partita
 
 // ── FIREBASE ADMIN INIT ────────────────────────────────────
@@ -601,14 +601,13 @@ exports.handler = async function () {
         fetchRapidAPI(`/matches/get-incidents?matchId=${match.eventId}`),
       ]);
 
-      // Eliminatorie: rigori rilevati → scrivi voti finali dei 120' poi congela
+      // Eliminatorie: rigori rilevati → congela senza scrivere.
+      // I rating Sofascore si aggiornano in tempo reale durante la lotteria,
+      // quindi l'ultimo poll pre-rigori è il dato più pulito da preservare.
       if (isElim && detectShootout(incidents)) {
-        const incidentsET = filterPreShootoutIncidents(incidents);
-        const votiET = await parseLineups(lineups, incidentsET, match, playerIndex, playerAliases);
-        await writeVoti(db, match.giornata, votiET);
         await freezeMatch(db, match.eventId);
-        results.push(`⚠️ ${match.home}-${match.away}: rigori → voti 120' scritti, congelato`);
-        console.log(`[poller] ⚠️ ${match.home}-${match.away}: shootout rilevato, voti 120' scritti e congelati`);
+        results.push(`⚠️ ${match.home}-${match.away}: rigori rilevati → congelato`);
+        console.log(`[poller] ⚠️ ${match.home}-${match.away}: shootout rilevato, voti NON aggiornati`);
         continue;
       }
 

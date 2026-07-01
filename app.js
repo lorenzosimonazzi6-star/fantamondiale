@@ -10,7 +10,7 @@ const NAZIONALI = [
   "Haiti","Inghilterra","Iran","Iraq",
   "Marocco","Messico","Norvegia","Nuova Zelanda","Olanda","Panama","Paraguay",
   "Portogallo","Qatar","Repubblica Ceca","Scozia","Senegal","Spagna","Sudafrica",
-  "Svizzera","Tunisia","Turchia","Uruguay","USA","Uzbekistan"
+  "Svezia","Svizzera","Tunisia","Turchia","Uruguay","USA","Uzbekistan"
 ].sort();
 
 // Gironi ufficiali FIFA World Cup 2026

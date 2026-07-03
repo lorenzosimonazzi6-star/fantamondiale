@@ -115,7 +115,16 @@ const MATCHES = {
     { eventId: "12812999", home: "Argentina",        away: "Capo Verde",    kickoff: "2026-07-03T22:00:00Z" },
     { eventId: "12813011", home: "Colombia",         away: "Ghana",         kickoff: "2026-07-04T01:30:00Z" },
   ], // Sedicesimi
-  "5": [], // Ottavi
+  // ── OTTAVI DI FINALE ─────────────────────────────────────────
+  "5": [
+    { eventId: "12813009", home: "Canada",     away: "Marocco",    kickoff: "2026-07-04T17:00:00Z" },
+    { eventId: "12813010", home: "Paraguay",   away: "Francia",    kickoff: "2026-07-04T21:00:00Z" },
+    { eventId: "12813006", home: "Brasile",    away: "Norvegia",   kickoff: "2026-07-05T20:00:00Z" },
+    { eventId: "12813007", home: "Messico",    away: "Inghilterra",kickoff: "2026-07-06T00:00:00Z" },
+    { eventId: "12812990", home: "Portogallo", away: "Spagna",     kickoff: "2026-07-06T19:00:00Z" },
+    { eventId: "12813002", home: "USA",        away: "Belgio",     kickoff: "2026-07-07T00:00:00Z" },
+    // TODO: 2 partite del 07/07 ore 18:00 e 22:00 italiane (eventId da definire)
+  ], // Ottavi
   "6": [], // Quarti
   "7": [], // Semifinali
   "8": [], // Finale

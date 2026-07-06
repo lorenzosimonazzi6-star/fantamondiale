@@ -123,9 +123,14 @@ const MATCHES = {
     { eventId: "12813007", home: "Messico",    away: "Inghilterra",kickoff: "2026-07-06T00:00:00Z" },
     { eventId: "12812990", home: "Portogallo", away: "Spagna",     kickoff: "2026-07-06T19:00:00Z" },
     { eventId: "12813002", home: "USA",        away: "Belgio",     kickoff: "2026-07-07T00:00:00Z" },
-    // TODO: 2 partite del 07/07 ore 18:00 e 22:00 italiane (eventId da definire)
+    { eventId: "12812993", home: "Argentina",  away: "Egitto",     kickoff: "2026-07-07T16:00:00Z" },
+    { eventId: "12812991", home: "Svizzera",   away: "Colombia",   kickoff: "2026-07-07T20:00:00Z" },
   ], // Ottavi
-  "6": [], // Quarti
+  // ── QUARTI DI FINALE ─────────────────────────────────────────
+  "6": [
+    { eventId: "12813016", home: "Francia",    away: "Marocco",    kickoff: "2026-07-09T20:00:00Z" },
+    // TODO: Norvegia-Inghilterra e altre 2 partite (eventId da definire)
+  ], // Quarti
   "7": [], // Semifinali
   "8": [], // Finale
 };

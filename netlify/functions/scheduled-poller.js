@@ -129,7 +129,9 @@ const MATCHES = {
   // ── QUARTI DI FINALE ─────────────────────────────────────────
   "6": [
     { eventId: "12813016", home: "Francia",    away: "Marocco",    kickoff: "2026-07-09T20:00:00Z" },
-    // TODO: Norvegia-Inghilterra e altre 2 partite (eventId da definire)
+    { eventId: "12812994", home: "Spagna",     away: "Belgio",     kickoff: "2026-07-10T19:00:00Z" },
+    { eventId: "12813017", home: "Norvegia",   away: "Inghilterra",kickoff: "2026-07-11T21:00:00Z" },
+    { eventId: "12813015", home: "Argentina",  away: "Svizzera",   kickoff: "2026-07-12T01:00:00Z" },
   ], // Quarti
   "7": [], // Semifinali
   "8": [], // Finale

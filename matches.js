@@ -119,7 +119,11 @@ const MATCHES = {
     { eventId: "12813017", home: "Norvegia",   away: "Inghilterra",kickoff: "2026-07-11T21:00:00Z" },
     { eventId: "12813015", home: "Argentina",  away: "Svizzera",   kickoff: "2026-07-12T01:00:00Z" },
   ], // Quarti
-  "7": [], // Semifinali
+  // ── SEMIFINALI ───────────────────────────────────────────────
+  "7": [
+    { eventId: "12813008", home: "Francia",     away: "Spagna",     kickoff: "2026-07-14T19:00:00Z" },
+    { eventId: "12812996", home: "Inghilterra", away: "Argentina",  kickoff: "2026-07-15T19:00:00Z" },
+  ], // Semifinali
   "8": [], // Finale
 };
 

@@ -240,8 +240,9 @@ function extractFlags(stats, ruolo, goalsAgainst, goalsAgainstPenalty, cardInfo)
       const faced  = stats?.penaltyFaced || 0;
       const rigPar = Math.max(0, faced - (goalsAgainstPenalty || 0));
       if (rigPar > 0) flags.rigpar = rigPar;
-      if (goalsAgainst === 0) flags.pi = 1;
-      if (goalsAgainst > 0)   flags.gs = goalsAgainst;
+      const gs = stats?.goalsConceded !== undefined ? stats.goalsConceded : goalsAgainst;
+      if (gs === 0) flags.pi = 1;
+      if (gs > 0)   flags.gs = gs;
     }
   }
   return flags;

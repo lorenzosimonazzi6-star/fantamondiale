@@ -124,7 +124,10 @@ const MATCHES = {
     { eventId: "12813008", home: "Francia",     away: "Spagna",     kickoff: "2026-07-14T19:00:00Z" },
     { eventId: "12812996", home: "Inghilterra", away: "Argentina",  kickoff: "2026-07-15T19:00:00Z" },
   ], // Semifinali
-  "8": [], // Finale
+  // ── FINALE ───────────────────────────────────────────────────
+  "8": [
+    { eventId: "12813005", home: "Spagna",     away: "Argentina",  kickoff: "2026-07-19T19:00:00Z" },
+  ], // Finale
 };
 
 // Non modificare — usato da app.js per il polling live

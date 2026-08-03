@@ -6,7 +6,7 @@
 const TRANSLATIONS = {
   it: {
     meta: {
-      title: "Fantasy Arena – Fantasy Football dei Mondiali di Calcio 2026 | USA Canada Messico"
+      title: "ArenaMondiali – Fantasy Football dei Mondiali di Calcio 2026 | USA Canada Messico"
     },
     nav: {
       home: "Home",
@@ -28,8 +28,8 @@ const TRANSLATIONS = {
       register: "Registrati"
     },
     intro: {
-      title: "Cos'è Fantasy Arena?",
-      p1: "<strong>Fantasy Arena</strong> è la <strong>piattaforma di giochi fantasy dedicata al calcio</strong>. Il primo gioco disponibile è dedicato alla Coppa del Mondo FIFA 2026 che si terrà in <strong>USA, Canada e Messico</strong> dall'11 giugno al 19 luglio 2026. Crea la tua lega privata, costruisci una rosa di <strong>48 giocatori</strong> — uno per ogni nazionale partecipante — e sfida i tuoi amici per tutta la durata del torneo.",
+      title: "Cos'è ArenaMondiali?",
+      p1: "<strong>ArenaMondiali</strong> è il <strong>gioco di fantasy football dedicato alla Coppa del Mondo FIFA 2026</strong>, che si terrà in <strong>USA, Canada e Messico</strong> dall'11 giugno al 19 luglio 2026. Crea la tua lega privata, costruisci una rosa di <strong>48 giocatori</strong> — uno per ogni nazionale partecipante — e sfida i tuoi amici per tutta la durata del torneo.",
       p2: "Il regolamento è semplice: ogni giocatore della tua rosa accumula punti in base alle prestazioni reali in campo. I voti, i bonus ed i malus si basano sulle statistiche ufficiali fornite da <strong>SofaScore</strong>, ma fai attenzione perché ai nostri bonus piace cambiare in base al ruolo del giocatore.. e scegli con cura il tuo <strong>Capitano</strong>! Potrà rivelarsi l'arma in più per battere i tuoi amici e vincere il torneo.",
       stories_title: "Storie Mondiali",
       wc_title: "FIFA World Cup 2026",
@@ -145,7 +145,7 @@ const TRANSLATIONS = {
       back_login: "Torna al login"
     },
     footer: {
-      tagline: "⚽ Fantasy Arena — Gioco fantasy gratuito a scopo puramente ricreativo e non commerciale",
+      tagline: "⚽ ArenaMondiali — Gioco fantasy gratuito a scopo puramente ricreativo e non commerciale",
       copyright_pre: "© 2026",
       copyright_post: "— Tutti i diritti riservati sul codice e sui contenuti originali di Fantasy Arena (fantaarena.it). È vietata la riproduzione, anche parziale, senza autorizzazione scritta dell'autore.",
       disclaimer: "I voti, le statistiche e i dati di gioco sono forniti da Sofascore, di cui Fantasy Arena non rivendica alcuna proprietà. I nomi, i loghi e i marchi relativi alla FIFA, alle nazionali di calcio e ai calciatori appartengono ai rispettivi titolari e sono citati esclusivamente a scopo informativo e ludico.",
@@ -188,7 +188,7 @@ const TRANSLATIONS = {
 
   en: {
     meta: {
-      title: "Fantasy Arena – Fantasy Football World Cup 2026 | USA Canada Mexico"
+      title: "ArenaMondiali – Fantasy Football World Cup 2026 | USA Canada Mexico"
     },
     nav: {
       home: "Home",
@@ -210,8 +210,8 @@ const TRANSLATIONS = {
       register: "Sign Up"
     },
     intro: {
-      title: "What is Fantasy Arena?",
-      p1: "<strong>Fantasy Arena</strong> is the <strong>fantasy football platform dedicated to football</strong>. The first game available is dedicated to the 2026 FIFA World Cup taking place in <strong>USA, Canada and Mexico</strong> from June 11 to July 19, 2026. Create your private league, build a squad of <strong>48 players</strong> — one for each participating national team — and challenge your friends for the entire duration of the tournament.",
+      title: "What is ArenaMondiali?",
+      p1: "<strong>ArenaMondiali</strong> is the <strong>fantasy football game dedicated to the 2026 FIFA World Cup</strong>, taking place in <strong>USA, Canada and Mexico</strong> from June 11 to July 19, 2026. Create your private league, build a squad of <strong>48 players</strong> — one for each participating national team — and challenge your friends for the entire duration of the tournament.",
       p2: "The rules are simple: each player in your squad earns points based on their real match performances. Ratings, bonuses and penalties are based on official statistics provided by <strong>SofaScore</strong>, but watch out — our bonuses change based on the player's position. Choose your <strong>Captain</strong> wisely! They could be the key to beating your friends and winning the tournament.",
       stories_title: "World Cup Stories",
       wc_title: "FIFA World Cup 2026",
@@ -327,7 +327,7 @@ const TRANSLATIONS = {
       back_login: "Back to login"
     },
     footer: {
-      tagline: "⚽ Fantasy Arena — Free fantasy game for purely recreational and non-commercial purposes",
+      tagline: "⚽ ArenaMondiali — Free fantasy game for purely recreational and non-commercial purposes",
       copyright_pre: "© 2026",
       copyright_post: "— All rights reserved on the original code and content of Fantasy Arena (fantaarena.it). Reproduction, even partial, without written permission from the author is prohibited.",
       disclaimer: "Ratings, statistics and game data are provided by Sofascore, of which Fantasy Arena claims no ownership. Names, logos and trademarks related to FIFA, national teams and players belong to their respective owners and are cited solely for informational and recreational purposes.",

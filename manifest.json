@@ -1,6 +1,6 @@
 {
-  "name": "Fantasy Arena",
-  "short_name": "FantaArena",
+  "name": "ArenaMondiali",
+  "short_name": "ArenaMondiali",
   "description": "Gioco fantasy gratuito per i Mondiali di calcio 2026",
   "start_url": ".",
   "scope": "./",
@@ -29,7 +29,7 @@
       "sizes": "1200x630",
       "type": "image/svg+xml",
       "form_factor": "wide",
-      "label": "Fantasy Arena — Mondiali 2026"
+      "label": "ArenaMondiali — Mondiali 2026"
     }
   ],
   "categories": ["sports", "games", "entertainment"],

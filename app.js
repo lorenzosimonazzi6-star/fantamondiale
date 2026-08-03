@@ -1593,7 +1593,7 @@ async function sendAdminPush(title, body) {
   if (resEl) resEl.textContent = "";
 
   try {
-    const res = await fetch("/.netlify/functions/push-send", {
+    const res = await fetch(".netlify/functions/push-send", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -2305,7 +2305,7 @@ async function subscribeToPush() {
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
     });
-    const res = await fetch("/.netlify/functions/push-subscribe", {
+    const res = await fetch(".netlify/functions/push-subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ subscription: sub.toJSON(), legaId: currentLegaId, uid: currentUser.uid })
@@ -3958,7 +3958,7 @@ async function importFromSofascore(eventId, home, away, gId, btnEl) {
   btnEl.textContent = "⏳ Importo...";
 
   try {
-    const res = await fetch(`/.netlify/functions/sofascore-proxy?eventId=${eventId}&home=${encodeURIComponent(home)}&away=${encodeURIComponent(away)}`);
+    const res = await fetch(`.netlify/functions/sofascore-proxy?eventId=${eventId}&home=${encodeURIComponent(home)}&away=${encodeURIComponent(away)}`);
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || `HTTP ${res.status}`);
@@ -4018,7 +4018,7 @@ async function migraNomiRose() {
   if (resultEl) resultEl.textContent = "";
 
   try {
-    const res = await fetch("/.netlify/functions/migrate-rose", { method: "POST" });
+    const res = await fetch(".netlify/functions/migrate-rose", { method: "POST" });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     const msg = `✅ ${data.totalUpdated} nomi aggiornati su ${data.totalChecked} giocatori controllati.`;

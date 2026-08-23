@@ -3,10 +3,11 @@
 
     // ── Stato globale (voti, giornataCorrente, giocatoriSquadra) ──
     // Lettura: tutti (serve anche senza login per la home pubblica)
-    // Scrittura: solo utenti autenticati (la verifica admin è lato client)
+    // Scrittura: SOLO l'account superadmin (uid hardcoded qui sotto). Il poller
+    // scrive via Admin SDK e bypassa comunque queste regole.
     "global": {
       ".read": true,
-      ".write": "auth != null"
+      ".write": "auth != null && auth.uid === 'nJSGmT7wSxRbTPGR2iDwYG1YdFE2'"
     },
 
     // ── Leghe ─────────────────────────────────────────────────────

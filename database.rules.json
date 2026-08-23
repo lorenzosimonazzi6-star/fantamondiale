@@ -56,7 +56,15 @@
           }
         },
 
-        // Eventuali altri path sotto una lega (chat, pushSubscriptions, ecc.): solo adminUid
+        // pushSubscriptions: scritte solo via Admin SDK (push-subscribe.js).
+        // Lettura ristretta all'adminUid (contatore nel pannello admin); NON
+        // pubblica, per non esporre gli endpoint push degli utenti.
+        "pushSubscriptions": {
+          ".read": "auth != null && root.child('leghe').child($legaId).child('meta').child('adminUid').val() === auth.uid",
+          ".write": false
+        },
+
+        // Eventuali altri path sotto una lega (chat, ecc.): solo adminUid
         "$other": {
           ".read": true,
           ".write": "auth != null &&

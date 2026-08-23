@@ -100,7 +100,7 @@ function getFlagsForRuolo(ruolo) {
 }
 
 // ── STATE ────────────────────────────────────────────────────
-function defaultLegaState(){return{partecipanti:[],rose:{},giocatoriSquadra:{},sostituzioni:{},pwdHash:null,_updatedAt:0};}
+function defaultLegaState(){return{partecipanti:[],rose:{},giocatoriSquadra:{},sostituzioni:{},pwdHash:null,deadline:null,_updatedAt:0};}
 function defaultGlobalState(){return{voti:{},giornataCorrente:"1",giocatoriSquadra:{},nazionaliEliminate:{},_updatedAt:0};}
 function defaultState(){return defaultLegaState();}
 
@@ -1563,6 +1563,7 @@ function renderAdmin(){
   renderPartecipantiList();
   renderCapitanoForm();
   renderSostituzioni();
+  renderAdminDeadline();
   populateSel("selectPartecipanteImport",state.partecipanti,"nome","id","– Seleziona –","");
   renderRoseStatus();
   loadPushSubCount();
@@ -1626,6 +1627,24 @@ function renderGiornataCorrenteAdmin() {
   sel.value = globalState.giornataCorrente || "1";
 }
 
+function renderAdminDeadline(){
+  const inp = document.getElementById("adminDeadlineInput");
+  const st  = document.getElementById("adminDeadlineStatus");
+  if(!inp) return;
+  const dl = state?.deadline;
+  if(dl){
+    const d = new Date(dl);
+    const pad = n => String(n).padStart(2,'0');
+    inp.value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    if(st) st.textContent = isDeadlinePassata()
+      ? `🔒 Deadline superata (${d.toLocaleString('it-IT')}): rose bloccate, solo sostituzioni.`
+      : `⏳ Deadline: ${d.toLocaleString('it-IT')} — rose modificabili fino ad allora.`;
+  } else {
+    inp.value = "";
+    if(st) st.textContent = "Nessuna scadenza impostata: le rose sono sempre modificabili.";
+  }
+}
+
 function resetPartecipantiERose() {
   if (!confirm("⚠️ Sei sicuro? Verranno eliminati TUTTI i partecipanti, le rose e i giocatori nel tab Voti. I voti inseriti rimarranno.")) return;
   state.partecipanti = [];
@@ -1663,6 +1682,16 @@ async function eliminaLega() {
 document.addEventListener("click", e => {
   if (e.target && e.target.id === "btnResetPartecipanti") resetPartecipantiERose();
   if (e.target && e.target.id === "btnEliminaLega") eliminaLega();
+  if (e.target && e.target.id === "btnSalvaDeadline") {
+    const inp = document.getElementById("adminDeadlineInput");
+    if (!inp || !inp.value) { toast("Inserisci una data/ora.", true); return; }
+    state.deadline = new Date(inp.value).toISOString();
+    saveState(); renderAdminDeadline(); toast("Deadline salvata.");
+  }
+  if (e.target && e.target.id === "btnRimuoviDeadline") {
+    state.deadline = null;
+    saveState(); renderAdminDeadline(); toast("Deadline rimossa: rose sempre modificabili.");
+  }
   if (e.target && e.target.id === "btnSendPush") sendAdminPush();
   if (e.target && e.target.id === "btnPushPresetVoti") {
     const gLabel = GIORNATE[globalState.giornataCorrente || "1"];
@@ -4781,7 +4810,11 @@ const DEADLINE_ISO   = "2026-06-11T19:00:00Z"; // 11 giugno ore 21 CEST = 19 UTC
 const FINALE_ISO     = "2026-07-20T05:00:00Z"; // 20 luglio ore 07 CEST — dopo la finale del 19/07
 
 function isDeadlinePassata() {
-  return Date.now() >= new Date(DEADLINE_ISO).getTime();
+  // Deadline impostata dall'admin di lega (state.deadline). Se assente, la rosa
+  // è sempre creabile/modificabile. Le finestre di sostituzione restano invariate.
+  const dl = (typeof state !== "undefined" && state) ? state.deadline : null;
+  if (!dl) return false;
+  return Date.now() >= new Date(dl).getTime();
 }
 function isFinalePassata() {
   return Date.now() >= new Date(FINALE_ISO).getTime();
@@ -5619,7 +5652,7 @@ function _startTimer() {
   const wrap = document.getElementById("squadraTimerWrap");
   if (!wrap) return;
 
-  const deadlineMs = new Date(DEADLINE_ISO).getTime();
+  const deadlineMs = (state && state.deadline) ? new Date(state.deadline).getTime() : null;
 
   function fmtDiff(diff) {
     const days  = Math.floor(diff / 86400000);
@@ -5634,6 +5667,12 @@ function _startTimer() {
 
   function updateTimer() {
     const now = Date.now();
+
+    // Nessuna deadline impostata: rose sempre aperte
+    if (!deadlineMs) {
+      wrap.innerHTML = `<div class="squadra-timer active">🔓 Iscrizioni aperte</div>`;
+      return;
+    }
 
     // Prima della deadline iscrizioni: countdown classico
     if (now < deadlineMs) {

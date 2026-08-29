@@ -216,7 +216,7 @@ function listenLega(legaId){
     state=sanitizeLegaState(d);
     mergePlayerRoseIntoState(); // riapplica iscrizioni/rose self-service
     saveLocalOnly();renderPage(currentPage());
-    if(isNewer) showSyncBar("🔄 Lega aggiornata",2000); // banner SOLO su cambiamento reale
+    if(isNewer) showSyncBar(t("ui.sync_lega"),2000); // banner SOLO su cambiamento reale
   });
 }
 function listenGlobal(){
@@ -229,7 +229,7 @@ function listenGlobal(){
     if((d._updatedAt||0)<=(globalState._updatedAt||0))return;
     globalState=sanitizeGlobalState(d);
     localStorage.setItem("fm_global",JSON.stringify(globalState));
-    renderPage(currentPage());showSyncBar("🔄 Dati aggiornati",2000);
+    renderPage(currentPage());showSyncBar(t("ui.sync_dati"),2000);
   });
 }
 function listenFirebase(){
@@ -369,7 +369,7 @@ function renderWinnerBanner() {
 
   const max = ranking[0].punti;
   const vincitori = ranking.filter(p => p.punti === max);
-  const legaNome  = currentLegaMeta?.nome || "la tua lega";
+  const legaNome  = currentLegaMeta?.nome || t("winner.default_league");
 
   // Top-3 podio (escluso chi è già nei vincitori se parità)
   const podio = ranking.slice(0, Math.min(3, ranking.length));
@@ -393,8 +393,8 @@ function renderWinnerBanner() {
       <div class="winner-stars">★ ★ ★ ★ ★</div>
       <div class="winner-trophy">🏆</div>
       <h2 class="winner-title">${_escHtml(titolo)}</h2>
-      <p class="winner-subtitle">Vincitore di <strong>${legaNome}</strong> · FIFA World Cup 2026</p>
-      <div class="winner-score">${max.toFixed(1)} punti</div>
+      <p class="winner-subtitle">${t("winner.subtitle",{lega:_escHtml(legaNome)})}</p>
+      <div class="winner-score">${t("winner.score",{n:max.toFixed(1)})}</div>
       <div class="winner-podio">${podioHtml}</div>
     </div>`;
 }
@@ -558,8 +558,8 @@ function renderClassifica() {
   const medals = ["🥇","🥈","🥉"];
   tbody.innerHTML = rows.map((r,i) => {
     const pos = i+1;
-    const pendingDot = r.pending ? `<span class="pending-dot" title="Voti mancanti"></span>` : "";
-    return `<tr class="${pos<=3?`rank-${pos}`:""} classifica-row-clickable" data-partid="${r.id}" title="Clicca per vedere la rosa">
+    const pendingDot = r.pending ? `<span class="pending-dot" title="${t("ui.voti_mancanti")}"></span>` : "";
+    return `<tr class="${pos<=3?`rank-${pos}`:""} classifica-row-clickable" data-partid="${r.id}" title="${t("ui.click_view_rosa")}">
       <td><span class="rank-num">${pos<=3?medals[i]:pos}</span></td>
       <td><span class="partecipante-name">${_escHtml(r.nome)}</span>${pendingDot}</td>
       <td><span class="punti-g">${r.gPts.toFixed(1)}</span></td>
@@ -598,7 +598,7 @@ function renderStats() {
   if (!wrap) return;
 
   if (!currentLegaId) {
-    wrap.innerHTML = `<p class="hint" style="text-align:center;padding:40px 0">Entra in una lega per vedere le statistiche.</p>`;
+    wrap.innerHTML = `<p class="hint" style="text-align:center;padding:40px 0">${t("stats.join_league")}</p>`;
     return;
   }
 
@@ -612,7 +612,7 @@ function renderStats() {
   if (!totalParts) {
     wrap.innerHTML = `<div style="text-align:center;padding:40px 0;color:var(--text2)">
       <span class="material-symbols-outlined" style="font-size:32px;display:block;margin-bottom:8px;animation:spin 1.2s linear infinite">sync</span>
-      <p style="margin:0;font-size:14px">Caricamento statistiche...</p>
+      <p style="margin:0;font-size:14px">${t("stats.loading")}</p>
     </div>`;
     // Retry after 2s in case playerRose data arrives after this render
     setTimeout(() => { if (currentPage() === "stats") renderStats(); }, 2000);
@@ -760,17 +760,17 @@ function renderStats() {
 
       <!-- Chi ha questo giocatore? -->
       <div class="stats-card stats-card--full stats-search-card">
-        <h3 class="stats-card-title">🔍 Chi ha questo giocatore?</h3>
+        <h3 class="stats-card-title">${t("stats.who_has")}</h3>
         <div class="stats-search-filters">
-          <select class="stats-search-naz"><option value="">– Squadra –</option></select>
-          <select class="stats-search-player" disabled><option value="">– Giocatore –</option></select>
+          <select class="stats-search-naz"><option value="">${t("stats.opt_team")}</option></select>
+          <select class="stats-search-player" disabled><option value="">${t("stats.opt_player")}</option></select>
         </div>
         <div class="stats-search-result"></div>
       </div>
 
       <!-- Giocatori più scelti -->
       <div class="stats-card stats-card--wide">
-        <h3 class="stats-card-title">🏅 Giocatori più scelti</h3>
+        <h3 class="stats-card-title">${t("stats.most_picked")}</h3>
         <div class="stats-ownership-list">
           ${topPlayers.map((g, i) => {
             const pct = Math.round((g.count / totalParts) * 100);
@@ -788,9 +788,9 @@ function renderStats() {
 
       <!-- Capitani più scelti -->
       <div class="stats-card">
-        <h3 class="stats-card-title">👑 Capitani più scelti</h3>
+        <h3 class="stats-card-title">${t("stats.top_captains")}</h3>
         ${topCaptains.length === 0
-          ? `<p class="hint">Nessun capitano ancora scelto.</p>`
+          ? `<p class="hint">${t("stats.no_captains")}</p>`
           : `<div class="stats-cap-list">
               ${topCaptains.map(([nome, d], i) => {
                 const pct = Math.round((d.count / totalParts) * 100);
@@ -806,8 +806,8 @@ function renderStats() {
 
       <!-- Scelte per nazione -->
       <div class="stats-card">
-        <h3 class="stats-card-title">🗺 Scelte per nazione</h3>
-        <p class="stats-subtitle">Prima: nazioni con più scelte diverse (disaccordo)</p>
+        <h3 class="stats-card-title">${t("stats.picks_by_nation")}</h3>
+        <p class="stats-subtitle">${t("stats.picks_by_nation_sub")}</p>
         <div class="stats-naz-scelte-list">
           ${nazioniOrdinate.map(({ naz, picks, unique }) => {
             const picksHtml = picks.map(([nome, cnt]) =>
@@ -824,11 +824,11 @@ function renderStats() {
 
       <!-- Giocatori più redditizi -->
       <div class="stats-card stats-card--wide">
-        <h3 class="stats-card-title">⭐ Giocatori più redditizi</h3>
+        <h3 class="stats-card-title">${t("stats.top_scorers")}</h3>
         ${!hasVoti
-          ? `<p class="hint">Disponibile dopo l'inserimento dei primi voti.</p>`
+          ? `<p class="hint">${t("stats.available_after_voti")}</p>`
           : topScorers.length === 0
-            ? `<p class="hint">Nessun voto inserito ancora.</p>`
+            ? `<p class="hint">${t("stats.no_voti_yet")}</p>`
             : `<div class="stats-scorer-grid">
                 ${topScorers.map((g, i) => `
                   <div class="stats-scorer-row">
@@ -845,11 +845,11 @@ function renderStats() {
 
       <!-- Rendimento capitani -->
       <div class="stats-card stats-card--wide">
-        <h3 class="stats-card-title">🎖 Rendimento capitani</h3>
+        <h3 class="stats-card-title">${t("stats.captain_performance")}</h3>
         ${!hasVoti
-          ? `<p class="hint">Disponibile dopo l'inserimento dei primi voti.</p>`
+          ? `<p class="hint">${t("stats.available_after_voti")}</p>`
           : topCapScorers.length === 0
-            ? `<p class="hint">Nessun capitano con voti ancora.</p>`
+            ? `<p class="hint">${t("stats.no_captain_voti")}</p>`
             : `<div class="stats-scorer-grid">
                 ${topCapScorers.map((c, i) => `
                   <div class="stats-scorer-row">
@@ -867,9 +867,9 @@ function renderStats() {
 
       <!-- SV per partecipante -->
       <div class="stats-card stats-card--wide">
-        <h3 class="stats-card-title">🚑 Giocatori SV per partecipante</h3>
+        <h3 class="stats-card-title">${t("stats.sv_per_part")}</h3>
         ${!hasVoti
-          ? `<p class="hint">Disponibile dopo l'inserimento dei primi voti.</p>`
+          ? `<p class="hint">${t("stats.available_after_voti")}</p>`
           : `<div class="stats-scorer-grid">
               ${svPerPart.map((item, i) => {
                 const cls = item.svCount === 0 ? "stats-sv-zero" : item.svCount <= 3 ? "stats-sv-mid" : "stats-sv-high";
@@ -885,14 +885,14 @@ function renderStats() {
 
       <!-- Bonus e malus per partecipante -->
       <div class="stats-card stats-card--wide">
-        <h3 class="stats-card-title">⚡ Bonus e malus per partecipante</h3>
+        <h3 class="stats-card-title">${t("stats.bm_per_part")}</h3>
         ${!hasVoti
-          ? `<p class="hint">Disponibile dopo l'inserimento dei primi voti.</p>`
+          ? `<p class="hint">${t("stats.available_after_voti")}</p>`
           : `<div class="stats-bm-grid">
               <div class="stats-bm-header">
                 <span></span><span></span>
-                <span class="stats-bm-col-label bns">Bns</span>
-                <span class="stats-bm-col-label mls">Mls</span>
+                <span class="stats-bm-col-label bns">${t("stats.bns")}</span>
+                <span class="stats-bm-col-label mls">${t("stats.mls")}</span>
               </div>
               ${bonusMalusPerPart.map((item, i) => `
                 <div class="stats-bm-row">
@@ -908,7 +908,7 @@ function renderStats() {
 
       <!-- Tracker Sostituzioni -->
       <div class="stats-card stats-card--full">
-        <h3 class="stats-card-title">🔄 Tracker Sostituzioni</h3>
+        <h3 class="stats-card-title">${t("stats.sost_tracker")}</h3>
         <div class="stats-sost-list">
           ${parts.map(p => {
             const sost    = getSostEffective(p.id);
@@ -920,7 +920,7 @@ function renderStats() {
               const sostArr = sost[fId] || [];
               if (!sostArr.length) return "";
               return `<div class="stats-sost-finestra">
-                <span class="stats-sost-finestra-label">${f.label}</span>
+                <span class="stats-sost-finestra-label">${t("sost.finestra_label",{n:fId})}</span>
                 <div class="stats-sost-swaps">
                   ${sostArr.map(s => {
                     const outNome = s.outNome || s.out || "?";
@@ -937,7 +937,7 @@ function renderStats() {
                 <span class="stats-sost-count ${totalUsed === MAX_SOST_TOTALI ? "full" : totalUsed >= MAX_SOST_TOTALI - 1 ? "low" : ""}">${totalUsed}/${MAX_SOST_TOTALI}</span>
               </div>
               <div class="stats-sost-bar-wrap"><div class="stats-sost-bar ${totalUsed === MAX_SOST_TOTALI ? "full" : ""}" style="width:${pct}%"></div></div>
-              ${finestreHtml || `<p class="hint" style="margin:4px 0 0;font-size:12px">Nessuna sostituzione effettuata.</p>`}
+              ${finestreHtml || `<p class="hint" style="margin:4px 0 0;font-size:12px">${t("stats.no_sost")}</p>`}
             </div>`;
           }).join("")}
         </div>
@@ -946,15 +946,15 @@ function renderStats() {
     </div>
   `; } catch(e) {
     console.error("[renderStats] errore rendering:", e);
-    wrap.innerHTML = `<p style="color:var(--accent2);padding:20px">Errore rendering statistiche: ${e.message}</p>`;
+    wrap.innerHTML = `<p style="color:var(--accent2);padding:20px">${t("stats.render_error",{msg:e.message})}</p>`;
   }
 
   // ── Sezione ricerca proprietario ─────────────────────────────
   const nazOpts = NAZIONALI.map(n => `<option value="${n}">${n}</option>`).join("");
   const searchCard = wrap.querySelector(".stats-search-card");
   if (searchCard) {
-    searchCard.querySelector(".stats-search-naz").innerHTML = `<option value="">– Squadra –</option>${nazOpts}`;
-    searchCard.querySelector(".stats-search-player").innerHTML = `<option value="">– Giocatore –</option>`;
+    searchCard.querySelector(".stats-search-naz").innerHTML = `<option value="">${t("stats.opt_team")}</option>${nazOpts}`;
+    searchCard.querySelector(".stats-search-player").innerHTML = `<option value="">${t("stats.opt_player")}</option>`;
     searchCard.querySelector(".stats-search-player").disabled = true;
     searchCard.querySelector(".stats-search-result").innerHTML = "";
   }
@@ -966,7 +966,7 @@ function renderStats() {
   if (selNaz && selPlayer && resEl) {
     selNaz.addEventListener("change", () => {
       const naz = selNaz.value;
-      selPlayer.innerHTML = `<option value="">– Giocatore –</option>`;
+      selPlayer.innerHTML = `<option value="">${t("stats.opt_player")}</option>`;
       resEl.innerHTML = "";
       if (!naz) { selPlayer.disabled = true; return; }
       const seen = new Map();
@@ -982,7 +982,7 @@ function renderStats() {
         }
       }
       const giocatori = [...seen.entries()].map(([nome, ruolo]) => ({ nome, ruolo })).sort((a, b) => a.nome.localeCompare(b.nome));
-      selPlayer.innerHTML = `<option value="">– Giocatore –</option>` +
+      selPlayer.innerHTML = `<option value="">${t("stats.opt_player")}</option>` +
         giocatori.map(g => `<option value="${_escHtml(g.nome)}" data-ruolo="${g.ruolo}">${_escHtml(g.nome)}</option>`).join("");
       selPlayer.disabled = false;
     });
@@ -1005,11 +1005,11 @@ function renderStats() {
         }
       }
       if (!owners.length) {
-        resEl.innerHTML = `<p class="hint" style="margin:12px 0 0">Nessun partecipante ha scelto questo giocatore.</p>`;
+        resEl.innerHTML = `<p class="hint" style="margin:12px 0 0">${t("stats.no_owner")}</p>`;
         return;
       }
       resEl.innerHTML = `<table class="stats-search-table">
-        <thead><tr><th>#</th><th>Partecipante</th></tr></thead>
+        <thead><tr><th>#</th><th>${t("stats.col_participant")}</th></tr></thead>
         <tbody>${owners.map((n, i) => `<tr><td>${i + 1}</td><td>${_escHtml(n)}</td></tr>`).join("")}</tbody>
       </table>`;
     });
@@ -1027,7 +1027,7 @@ function buildGiornata() {
 
   if (!parts.length) {
     document.getElementById("giornataSummary").innerHTML = "";
-    document.getElementById("giornataAccordion").innerHTML = `<div class="empty-state"><div class="icon">📅</div><p>Nessun partecipante trovato.</p></div>`;
+    document.getElementById("giornataAccordion").innerHTML = `<div class="empty-state"><div class="icon">📅</div><p>${t("ui.no_participants_found")}</p></div>`;
     return;
   }
 
@@ -1071,18 +1071,18 @@ function buildGiornata() {
     if (isHidden) {
       body = `<div style="padding:28px 12px;color:var(--text2);font-size:13px;text-align:center">
         <span class="material-symbols-outlined" style="font-size:34px;opacity:.55">lock</span>
-        <p style="margin:8px 0 0;font-weight:600">Rosa nascosta dal proprietario</p>
-        <p style="margin:2px 0 0;font-size:11px">Sarà visibile dopo il calcio d'inizio</p>
+        <p style="margin:8px 0 0;font-weight:600">${t("ui.rosa_hidden_owner")}</p>
+        <p style="margin:2px 0 0;font-size:11px">${t("ui.visible_after_kickoff")}</p>
       </div>`;
     } else if (!rosa || !Object.values(rosa).some(a=>a.length)) {
-      body = `<div style="padding:12px;color:var(--text2);font-size:12px;text-align:center">Rosa non caricata</div>`;
+      body = `<div style="padding:12px;color:var(--text2);font-size:12px;text-align:center">${t("ui.rosa_not_loaded")}</div>`;
     } else {
       const trows = Object.keys(RUOLI).map(ruolo => {
         const arr = rosa[ruolo] || [];
         if (!arr.length) return "";
         const sep = `<tr><td colspan="5" style="padding:6px 12px;background:rgba(255,255,255,.02);font-size:11px;color:var(--text2)">
           <span class="ruolo-badge ruolo-${ruolo}" style="font-size:10px;padding:2px 6px">${ruolo}</span>
-          <span style="margin-left:6px;font-weight:600">${RUOLI[ruolo]} · ${arr.length}</span></td></tr>`;
+          <span style="margin-left:6px;font-weight:600">${t("roles."+ruolo+"s")} · ${arr.length}</span></td></tr>`;
         const rows = arr.map(g => {
           const entry  = globalState.voti[g.nazione]?.[gId]?.[safeKey(g.nome)];
           const isCap  = cap === g.nome;
@@ -1113,7 +1113,7 @@ function buildGiornata() {
 
           const elimNaz = isNazioneEliminata(g.nazione, gId);
           const elimStyle = elimNaz ? "opacity:.45;text-decoration:line-through;" : "";
-          const elimBadge = elimNaz ? ' <span title="Nazionale eliminata" style="font-size:10px;text-decoration:none;display:inline-block">🚫</span>' : "";
+          const elimBadge = elimNaz ? ` <span title="${t("ui.nazionale_eliminata")}" style="font-size:10px;text-decoration:none;display:inline-block">🚫</span>` : "";
 
           return `<tr${isSV?' class="sv"':''}${elimNaz?' class="elim-row"':""}>
             <td class="left" style="font-size:12px;padding:10px 12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${elimStyle}">${_escHtml(g.nome)}${capBadge}${elimBadge} <span style="font-size:10px;color:var(--text2);opacity:.8;margin-left:4px">${g.nazione}</span></td>
@@ -1128,11 +1128,11 @@ function buildGiornata() {
 
       body = `<table style="width:100%;border-collapse:collapse;table-layout:fixed">
         <thead><tr>
-          <th style="width:40%;padding:8px 12px;font-size:11px;color:var(--text2);text-align:left;background:rgba(255,255,255,.02);border-bottom:1px solid var(--border)">Giocatore</th>
-          <th style="width:15%;padding:8px 4px;font-size:11px;color:var(--text2);text-align:center;background:rgba(255,255,255,.02);border-bottom:1px solid var(--border)">V</th>
-          <th style="width:15%;padding:8px 4px;font-size:11px;color:var(--text2);text-align:center;background:rgba(255,255,255,.02);border-bottom:1px solid var(--border)">Mls</th>
-          <th style="width:15%;padding:8px 4px;font-size:11px;color:var(--text2);text-align:center;background:rgba(255,255,255,.02);border-bottom:1px solid var(--border)">Bns</th>
-          <th style="width:15%;padding:8px 12px 8px 4px;font-size:11px;color:var(--text2);text-align:center;background:rgba(255,255,255,.02);border-bottom:1px solid var(--border)">Tot</th>
+          <th style="width:40%;padding:8px 12px;font-size:11px;color:var(--text2);text-align:left;background:rgba(255,255,255,.02);border-bottom:1px solid var(--border)">${t("ui.col_giocatore")}</th>
+          <th style="width:15%;padding:8px 4px;font-size:11px;color:var(--text2);text-align:center;background:rgba(255,255,255,.02);border-bottom:1px solid var(--border)">${t("ui.col_v")}</th>
+          <th style="width:15%;padding:8px 4px;font-size:11px;color:var(--text2);text-align:center;background:rgba(255,255,255,.02);border-bottom:1px solid var(--border)">${t("ui.col_mls")}</th>
+          <th style="width:15%;padding:8px 4px;font-size:11px;color:var(--text2);text-align:center;background:rgba(255,255,255,.02);border-bottom:1px solid var(--border)">${t("ui.col_bns")}</th>
+          <th style="width:15%;padding:8px 12px 8px 4px;font-size:11px;color:var(--text2);text-align:center;background:rgba(255,255,255,.02);border-bottom:1px solid var(--border)">${t("ui.col_tot")}</th>
         </tr></thead>
         <tbody>${trows}</tbody>
       </table>`;
@@ -1140,9 +1140,9 @@ function buildGiornata() {
 
     const pendingWarn = item.pending ? ` <span style="font-size:10px;color:var(--orange)">⚠</span>` : "";
     const lockIcon = isHidden
-      ? ` <span title="Rosa nascosta dal proprietario" style="font-size:12px">🔒</span>`
+      ? ` <span title="${t("ui.rosa_hidden_owner")}" style="font-size:12px">🔒</span>`
       : isMineHidden
-      ? ` <span title="La tua rosa è nascosta agli altri" style="font-size:11px;opacity:.7">🔒</span>`
+      ? ` <span title="${t("ui.your_rosa_hidden")}" style="font-size:11px;opacity:.7">🔒</span>`
       : "";
     return `<div class="acc-item" id="acc_${p.id}" style="width:100%;box-sizing:border-box;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
       <div class="acc-header" style="display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;transition:background .15s;" data-id="${p.id}">
@@ -1215,17 +1215,17 @@ async function unlockVoti(){
   const hash=await sha256(val);
   if(hash===SUPERADMIN_PWD_HASH && currentUser?.uid===SUPERADMIN_UID){superadminUnlocked=true;navigate("superadmin");return;}
   if(hash===state.pwdHash){votiUnlocked=true;renderVotiPage();}
-  else{document.getElementById("pwdError").textContent="❌ Password errata";document.getElementById("pwdInput").value="";}
+  else{document.getElementById("pwdError").textContent=t("ui.wrong_password");document.getElementById("pwdInput").value="";}
 }
-document.getElementById("btnLogout")?.addEventListener("click", () => { votiUnlocked=false; renderVotiPage(); toast("Sessione terminata."); });
+document.getElementById("btnLogout")?.addEventListener("click", () => { votiUnlocked=false; renderVotiPage(); toast(t("toast.session_ended")); });
 
 // ── VOTI SQUADRE ─────────────────────────────────────────────
 function renderVoti() {
   const sel = document.getElementById("selectSquadra");
   if (sel.options.length <= 1) {
-    let opts = '<option value="">– Seleziona –</option>';
+    let opts = `<option value="">${t("ui.select_dash")}</option>`;
     for (const [g, squadre] of Object.entries(GIRONI)) {
-      opts += `<optgroup label="Girone ${g}">`;
+      opts += `<optgroup label="${t("ui.girone",{g})}">`;
       for (const n of squadre) opts += `<option value="${n}">${n}</option>`;
       opts += `</optgroup>`;
     }
@@ -1262,7 +1262,7 @@ function renderVotiTable() {
   const wrap = document.getElementById("votiTable");
   const banner = document.getElementById("votiBanner");
 
-  if (!naz) { wrap.innerHTML=`<div class="empty-state"><div class="icon">📋</div><p>Seleziona una squadra.</p></div>`; banner.style.display="none"; return; }
+  if (!naz) { wrap.innerHTML=`<div class="empty-state"><div class="icon">📋</div><p>${t("ui.select_team_dot")}</p></div>`; banner.style.display="none"; return; }
 
   const giocatori = getGiocatoriNazione(naz);
   const nazElim   = isNazioneEliminata(naz, gId);
@@ -1272,7 +1272,7 @@ function renderVotiTable() {
   // eliminated banner (priorità massima)
   if (nazElim) {
     banner.className = "voti-banner elim";
-    banner.textContent = `🚫 ${naz} è stata eliminata dal torneo — i voti sono bloccati`;
+    banner.textContent = t("ui.banner_eliminata",{naz});
     banner.style.display = "block";
   }
 
@@ -1280,11 +1280,11 @@ function renderVotiTable() {
   const pending = countPendingVotiSquadra(naz, gId);
   if (!nazElim && pending > 0) {
     banner.className = "voti-banner warn";
-    banner.textContent = `⚠ ${pending} giocator${pending===1?"e":"i"} senza voto in questa giornata`;
+    banner.textContent = t(pending===1?"ui.banner_pending_one":"ui.banner_pending",{n:pending});
     banner.style.display = "block";
   } else if (!nazElim && giocatori.length > 0) {
     banner.className = "voti-banner ok";
-    banner.textContent = `✅ Tutti i voti inseriti per questa giornata`;
+    banner.textContent = t("ui.banner_all_voti");
     banner.style.display = "block";
   } else {
     banner.style.display = "none";
@@ -1311,9 +1311,9 @@ function renderVotiTable() {
           const isActive = count > 0;
           // Show explicit counter with - / count / + buttons for multi flags
           return `<span class="flag-multi-wrap ${f.cls}${isActive?" active":""}" data-flag="${f.key}" data-nome="${safeKey(g.nome)}">
-            <button class="flag-multi-dec" data-flag="${f.key}" data-nome="${safeKey(g.nome)}" title="Rimuovi ${f.label}" ${count===0?"disabled":""}>−</button>
+            <button class="flag-multi-dec" data-flag="${f.key}" data-nome="${safeKey(g.nome)}" title="${t("ui.remove_flag",{label:f.label})}" ${count===0?"disabled":""}>−</button>
             <span class="flag-multi-label" title="${f.label}">${f.label.split(' ')[0]} <span class="flag-multi-count">${count}</span></span>
-            <button class="flag-multi-inc" data-flag="${f.key}" data-nome="${safeKey(g.nome)}" title="Aggiungi ${f.label}">+</button>
+            <button class="flag-multi-inc" data-flag="${f.key}" data-nome="${safeKey(g.nome)}" title="${t("ui.add_flag",{label:f.label})}">+</button>
           </span>`;
         } else {
           const isActive = !!val;
@@ -1343,7 +1343,7 @@ function renderVotiTable() {
       : `<span style="font-weight:600">${isSV?"<em style='color:var(--text2)'>SV</em>":v!==""?parseFloat(v).toFixed(1):"–"}</span>`;
 
     const svBtn = isEdit
-      ? `<button class="sv-btn${isSV?" active":""}" data-nome="${safeKey(g.nome)}" title="Senza Voto">SV</button>`
+      ? `<button class="sv-btn${isSV?" active":""}" data-nome="${safeKey(g.nome)}" title="${t("ui.senza_voto_title")}">SV</button>`
       : "";
 
     return `<tr data-nome="${safeKey(g.nome)}" data-ruolo="${g.ruolo}"${isSV?' class="sv-row"':""}>
@@ -1352,20 +1352,20 @@ function renderVotiTable() {
       <td class="center">${vInput}${svBtn}</td>
       <td><div class="flags-wrap">${flagsHtml}</div></td>
       <td class="center"><span class="totale-voto-cell${totCls}" id="vtot_${safeId(g.nome)}">${isSV?"SV":v!==""?tot.toFixed(1):"–"}</span></td>
-      ${isEdit?`<td class="center" style="display:flex;gap:4px;justify-content:center;align-items:center"><button class="btn-icon" data-delvoto="${_escHtml(g.nome)}" title="Elimina voto" style="color:var(--orange)">✕</button><button class="btn-icon" data-rm="${_escHtml(g.nome)}" title="Rimuovi giocatore">🗑</button></td>`:"<td></td>"}
+      ${isEdit?`<td class="center" style="display:flex;gap:4px;justify-content:center;align-items:center"><button class="btn-icon" data-delvoto="${_escHtml(g.nome)}" title="${t("ui.delete_voto_title")}" style="color:var(--orange)">✕</button><button class="btn-icon" data-rm="${_escHtml(g.nome)}" title="${t("ui.remove_player_title")}">🗑</button></td>`:"<td></td>"}
     </tr>`;
   }).join("");
 
   wrap.innerHTML = `
     <table class="voti-table">
       <thead><tr>
-        <th>R.</th><th>Giocatore</th>
-        <th class="center">Voto</th>
-        <th>Bonus / Malus</th>
-        <th class="center">Totale</th>
+        <th>${t("ui.col_r")}</th><th>${t("ui.col_giocatore")}</th>
+        <th class="center">${t("ui.col_voto")}</th>
+        <th>${t("ui.col_bonus_malus")}</th>
+        <th class="center">${t("ui.col_totale")}</th>
         <th></th>
       </tr></thead>
-      <tbody>${rows||'<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text2)">Nessun giocatore. Aggiungine uno.</td></tr>'}</tbody>
+      <tbody>${rows||`<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text2)">${t("ui.no_players_add")}</td></tr>`}</tbody>
     </table>
 `;
 
@@ -1467,10 +1467,10 @@ function renderVotiTable() {
   wrap.querySelectorAll("[data-delvoto]").forEach(btn => {
     btn.addEventListener("click", function() {
       const nome = this.dataset.delvoto;
-      if (!confirm(`Eliminare il voto di ${nome}?`)) return;
+      if (!confirm(t("confirm.delete_voto",{nome}))) return;
       if (globalState.voti[naz]?.[gId]?.[nome]) delete globalState.voti[naz][gId][nome];
       saveState();
-      toast(`Voto di ${nome} eliminato.`);
+      toast(t("toast.voto_deleted",{nome}));
       renderVotiTable();
     });
   });
@@ -1479,7 +1479,7 @@ function renderVotiTable() {
   wrap.querySelectorAll("[data-rm]").forEach(btn => {
     btn.addEventListener("click", function() {
       const nome=this.dataset.rm;
-      if (!confirm(`Rimuovere ${nome}?`)) return;
+      if (!confirm(t("confirm.remove_player",{nome}))) return;
       if (state.giocatoriSquadra[naz]) state.giocatoriSquadra[naz]=state.giocatoriSquadra[naz].filter(g=>g.nome!==nome);
       if (globalState.voti[naz]?.[gId]?.[nome]) delete globalState.voti[naz][gId][nome];
       saveState(); renderVotiTable();
@@ -1492,7 +1492,7 @@ function renderVotiTable() {
 document.getElementById("btnSalvaVoti")?.addEventListener("click", () => {
   const naz = document.getElementById("selectSquadra").value;
   const gId = document.getElementById("selectGiornata").value;
-  if (!naz) { toast("Seleziona una squadra!", true); return; }
+  if (!naz) { toast(t("toast.select_team"), true); return; }
   if (!globalState.voti[naz]) globalState.voti[naz]={};
   if (!globalState.voti[naz][gId]) globalState.voti[naz][gId]={};
 
@@ -1511,7 +1511,7 @@ document.getElementById("btnSalvaVoti")?.addEventListener("click", () => {
     }
   });
   saveGlobalState();
-  toast(`✓ Voti salvati – ${naz}, ${GIORNATE[gId]}`);
+  toast(t("toast.voti_saved",{naz,g:GIORNATE[gId]}));
   renderVotiTable();
 });
 
@@ -1539,7 +1539,7 @@ document.getElementById("btnAdminLogout")?.addEventListener("click", () => {
   adminUnlocked=false;
   ["adminLockIcon","adminLockIconMobile"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent="🔒";});
   renderAdminPage();
-  toast("Sessione admin terminata.");
+  toast(t("toast.admin_session_ended"));
 });
 
 function renderAdmin(){
@@ -1547,19 +1547,19 @@ function renderAdmin(){
   if(banner&&currentLegaId){
     const link=`${location.origin}${location.pathname}?lega=${currentLegaId}`;
     const nome=currentLegaMeta?.nome||currentLegaId;
-    const waMsg=encodeURIComponent(`🏆 Entra nella mia lega ArenaMondiali "${nome}" per i Mondiali 2026!\n👉 ${link}`);
+    const waMsg=encodeURIComponent(t("adminui.wa_join",{nome,link}));
     banner.innerHTML=`
       <span>🏆 <strong>${_escHtml(nome)}</strong> · <span style="font-size:11px;opacity:.7">${currentLegaId}</span></span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
         <button class="btn-sec" style="font-size:11px;padding:3px 10px"
-          onclick="navigator.clipboard.writeText('${link}').then(()=>toast('📋 Link copiato!'))">📋 Copia link</button>
+          onclick="navigator.clipboard.writeText('${link}').then(()=>toast(t('toast.link_copied')))">${t("ui.copy_link")}</button>
         <a href="https://wa.me/?text=${waMsg}" target="_blank" rel="noopener"
           style="display:inline-flex;align-items:center;gap:4px;background:#25D366;color:#fff;border:none;border-radius:6px;font-size:11px;padding:3px 10px;cursor:pointer;text-decoration:none;font-weight:600">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.558 4.122 1.529 5.855L.057 23.882l6.198-1.625A11.935 11.935 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.891 0-3.659-.504-5.186-1.385l-.372-.22-3.679.965.98-3.585-.242-.379A9.943 9.943 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
           WhatsApp
         </a>
         ${navigator.share ? `<button class="btn-sec" style="font-size:11px;padding:3px 10px"
-          onclick="navigator.share({title:'ArenaMondiali – ${_escHtml(nome).replace(/'/g,"\\'")}',text:'Entra nella mia lega ArenaMondiali per i Mondiali 2026!',url:'${link}'}).catch(()=>{})">↗ Condividi</button>` : ''}
+          onclick="navigator.share({title:'ArenaMondiali – ${_escHtml(nome).replace(/'/g,"\\'")}',text:t('adminui.share_text'),url:'${link}'}).catch(()=>{})">${t("ui.share")}</button>` : ''}
       </div>`;
     banner.style.display="flex";
   }
@@ -1567,7 +1567,7 @@ function renderAdmin(){
   renderCapitanoForm();
   renderSostituzioni();
   renderAdminDeadline();
-  populateSel("selectPartecipanteImport",state.partecipanti,"nome","id","– Seleziona –","");
+  populateSel("selectPartecipanteImport",state.partecipanti,"nome","id",t("ui.select_dash"),"");
   renderRoseStatus();
   loadPushSubCount();
 }
@@ -1582,8 +1582,8 @@ async function loadPushSubCount() {
     );
     const count = snap.val() ? Object.keys(snap.val()).length : 0;
     el.textContent = count
-      ? `🔔 ${count} partecipant${count !== 1 ? "i" : "e"} con notifiche attive`
-      : "Nessun partecipante ha attivato le notifiche";
+      ? t(count === 1 ? "push.subs_count_one" : "push.subs_count", {n:count})
+      : t("push.no_subs");
   } catch(e) { el.textContent = ""; }
 }
 
@@ -1593,10 +1593,10 @@ async function sendAdminPush(title, body) {
   const resEl = document.getElementById("pushSendResult");
   const btn   = document.getElementById("btnSendPush");
 
-  if (!currentLegaId) { toast("Nessuna lega attiva", true); return; }
-  if (!b_) { toast("Inserisci un messaggio", true); return; }
+  if (!currentLegaId) { toast(t("toast.no_active_league"), true); return; }
+  if (!b_) { toast(t("toast.enter_message"), true); return; }
 
-  if (btn) { btn.disabled = true; btn.innerHTML = "⏳ Invio..."; }
+  if (btn) { btn.disabled = true; btn.innerHTML = t("push.sending"); }
   if (resEl) resEl.textContent = "";
 
   try {
@@ -1613,14 +1613,14 @@ async function sendAdminPush(title, body) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    if (resEl) resEl.innerHTML = `<span style="color:var(--green)">✓ Inviate: ${data.sent ?? "?"} · Fallite: ${data.failed ?? 0}</span>`;
-    toast(`🔔 Push inviata a ${data.sent ?? "?"} utenti!`);
+    if (resEl) resEl.innerHTML = `<span style="color:var(--green)">${t("push.sent_result",{sent:data.sent ?? "?",failed:data.failed ?? 0})}</span>`;
+    toast(t("toast.push_sent",{n:data.sent ?? "?"}));
   } catch(e) {
-    if (resEl) resEl.innerHTML = `<span style="color:var(--red)">Errore: ${e.message}</span>`;
-    toast("Errore invio push", true);
+    if (resEl) resEl.innerHTML = `<span style="color:var(--red)">${t("push.error",{msg:e.message})}</span>`;
+    toast(t("toast.push_send_error"), true);
     console.error(e);
   } finally {
-    if (btn) { btn.disabled = false; btn.innerHTML = '<span class="material-symbols-outlined">send</span> Invia a tutti'; }
+    if (btn) { btn.disabled = false; btn.innerHTML = `<span class="material-symbols-outlined">send</span> ${t("push.send_all")}`; }
   }
 }
 
@@ -1639,30 +1639,31 @@ function renderAdminDeadline(){
     const d = new Date(dl);
     const pad = n => String(n).padStart(2,'0');
     inp.value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const _loc = currentLang === "en" ? "en-GB" : "it-IT";
     if(st) st.textContent = isDeadlinePassata()
-      ? `🔒 Deadline superata (${d.toLocaleString('it-IT')}): rose bloccate, solo sostituzioni.`
-      : `⏳ Deadline: ${d.toLocaleString('it-IT')} — rose modificabili fino ad allora.`;
+      ? t("adminui.deadline_passed",{date:d.toLocaleString(_loc)})
+      : t("adminui.deadline_active",{date:d.toLocaleString(_loc)});
   } else {
     inp.value = "";
-    if(st) st.textContent = "Nessuna scadenza impostata: le rose sono sempre modificabili.";
+    if(st) st.textContent = t("adminui.deadline_none");
   }
 }
 
 function resetPartecipantiERose() {
-  if (!confirm("⚠️ Sei sicuro? Verranno eliminati TUTTI i partecipanti, le rose e i giocatori nel tab Voti. I voti inseriti rimarranno.")) return;
+  if (!confirm(t("confirm.reset_partecipanti"))) return;
   state.partecipanti = [];
   state.rose = {};
   state.sostituzioni = {};
   state.giocatoriSquadra = {};
   saveState();
   renderAdmin();
-  toast("Partecipanti, rose e giocatori eliminati.");
+  toast(t("toast.participants_cleared"));
 }
 
 async function eliminaLega() {
   const nome = currentLegaMeta?.nome || currentLegaId;
-  if (!confirm(`⚠️ Stai per eliminare la lega "${nome}" (${currentLegaId}).\n\nQuesta azione è IRREVERSIBILE: tutti i dati verranno persi.\n\nConfermi?`)) return;
-  if (!confirm(`Ultima conferma: eliminare definitivamente la lega "${nome}"?`)) return;
+  if (!confirm(t("confirm.delete_league_1",{nome,id:currentLegaId}))) return;
+  if (!confirm(t("confirm.delete_league_2",{nome}))) return;
   try {
     // Elimina lega da Firebase
     await window._set(window._ref(window._db, "indice/" + currentLegaId), null);
@@ -1671,13 +1672,13 @@ async function eliminaLega() {
     if (currentUser) {
       await window._set(window._ref(window._db, "users/" + currentUser.uid + "/leghe/" + currentLegaId), null);
     }
-    toast("Lega eliminata.");
+    toast(t("toast.league_deleted"));
     exitLega();
   } catch(e) {
     console.error("eliminaLega error:", e);
     const msg = e.code === "PERMISSION_DENIED"
-      ? "Permesso negato — assicurati di essere l'admin e di aver aggiornato le regole Firebase."
-      : "Errore durante l'eliminazione: " + e.message;
+      ? t("toast.perm_denied")
+      : t("toast.delete_league_error",{msg:e.message});
     toast(msg, true);
   }
 }
@@ -1687,21 +1688,21 @@ document.addEventListener("click", e => {
   if (e.target && e.target.id === "btnEliminaLega") eliminaLega();
   if (e.target && e.target.id === "btnSalvaDeadline") {
     const inp = document.getElementById("adminDeadlineInput");
-    if (!inp || !inp.value) { toast("Inserisci una data/ora.", true); return; }
+    if (!inp || !inp.value) { toast(t("toast.enter_datetime"), true); return; }
     state.deadline = new Date(inp.value).toISOString();
-    saveState(); renderAdminDeadline(); toast("Deadline salvata.");
+    saveState(); renderAdminDeadline(); toast(t("toast.deadline_saved"));
   }
   if (e.target && e.target.id === "btnRimuoviDeadline") {
     state.deadline = null;
-    saveState(); renderAdminDeadline(); toast("Deadline rimossa: rose sempre modificabili.");
+    saveState(); renderAdminDeadline(); toast(t("toast.deadline_removed"));
   }
   if (e.target && e.target.id === "btnSendPush") sendAdminPush();
   if (e.target && e.target.id === "btnPushPresetVoti") {
     const gLabel = GIORNATE[globalState.giornataCorrente || "1"];
-    sendAdminPush("⚽ Voti disponibili!", `I voti della ${gLabel} sono pronti. Controlla la classifica!`);
+    sendAdminPush(t("push.voti_title"), t("push.voti_body",{g:gLabel}));
   }
   if (e.target && e.target.id === "btnPushPresetClassifica") {
-    sendAdminPush("🏆 Classifica aggiornata!", "La classifica è stata aggiornata. Vieni a vedere la tua posizione!");
+    sendAdminPush(t("push.classifica_title"), t("push.classifica_body"));
   }
 });
 
@@ -1710,7 +1711,7 @@ function renderRoseStatus() {
   const loaded = state.partecipanti.filter(p => state.rose[p.id] && Object.values(state.rose[p.id]).some(a=>a.length)).length;
   const pct    = tot ? Math.round(loaded/tot*100) : 0;
   const div    = document.getElementById("adminRoseStatus");
-  div.innerHTML = `<span>Rose caricate:</span><span class="rs-count">${loaded}/${tot}</span>
+  div.innerHTML = `<span>${t("adminui.rose_loaded_label")}</span><span class="rs-count">${loaded}/${tot}</span>
     <div class="rose-progress"><div class="rose-progress-inner" style="width:${pct}%"></div></div>
     <span style="font-size:11px;color:var(--text2)">${pct}%</span>`;
 }
@@ -1722,13 +1723,13 @@ function renderPartecipantiList() {
   // update counter badge in card title
   const counter = document.getElementById("partecipantiCounter");
   if (counter) counter.textContent = state.partecipanti.length ? `(${state.partecipanti.length})` : "";
-  if (!Array.isArray(state.partecipanti) || !state.partecipanti.length) { list.innerHTML=`<p class="hint">Nessun partecipante ancora.</p>`; return; }
+  if (!Array.isArray(state.partecipanti) || !state.partecipanti.length) { list.innerHTML=`<p class="hint">${t("adminui.no_participants_yet")}</p>`; return; }
   list.innerHTML = state.partecipanti.map(p => {
     const hasRosa = state.rose[p.id] && Object.values(state.rose[p.id]).some(a=>a.length);
     return `<div class="partecipante-item">
       <span>${_escHtml(p.nome)}</span>
       <div class="part-item-actions">
-        <span class="${hasRosa?"rosa-loaded":"rosa-missing"}">${hasRosa?"✓ Rosa caricata":"✗ Rosa mancante"}</span>
+        <span class="${hasRosa?"rosa-loaded":"rosa-missing"}">${hasRosa?t("adminui.rosa_ok"):t("adminui.rosa_missing")}</span>
         <button class="btn-del" data-id="${p.id}">✕</button>
       </div>
     </div>`;
@@ -1736,10 +1737,10 @@ function renderPartecipantiList() {
   list.querySelectorAll(".btn-del").forEach(btn => {
     btn.addEventListener("click", function() {
       const nome=state.partecipanti.find(p=>p.id===this.dataset.id)?.nome;
-      if (!confirm(`Rimuovere ${nome}?`)) return;
+      if (!confirm(t("confirm.remove_player",{nome}))) return;
       state.partecipanti=state.partecipanti.filter(p=>p.id!==this.dataset.id);
       delete state.rose[this.dataset.id];
-      saveState(); renderAdmin(); toast("Partecipante rimosso.");
+      saveState(); renderAdmin(); toast(t("toast.participant_removed"));
     });
   });
 }
@@ -1748,16 +1749,16 @@ function addPartecipante() {
   const inp = document.getElementById("newPartecipanteNome");
   if (!inp) return;
   const nome = inp.value.trim();
-  if (!nome) { toast("Inserisci un nome!", true); inp.focus(); return; }
+  if (!nome) { toast(t("toast.enter_name"), true); inp.focus(); return; }
   if (!Array.isArray(state.partecipanti)) state.partecipanti = [];
-  if (state.partecipanti.find(p=>p.nome.toLowerCase()===nome.toLowerCase())) { toast(`"${nome}" è già presente!`, true); return; }
+  if (state.partecipanti.find(p=>p.nome.toLowerCase()===nome.toLowerCase())) { toast(t("toast.name_exists",{nome}), true); return; }
   const id = Date.now().toString();
   state.partecipanti.push({id, nome, capitanoGiocatore:null});
   inp.value="";
   inp.focus();
   saveState();
   renderAdmin();
-  toast(`✓ ${nome} aggiunto!`);
+  toast(t("toast.participant_added",{nome}));
 }
 
 // Use event delegation so it works regardless of when DOM is ready
@@ -1772,22 +1773,22 @@ document.addEventListener("keydown", e => {
 
 function renderCapitanoForm() {
   const div=document.getElementById("capitanoForm");
-  if (!Array.isArray(state.partecipanti) || !state.partecipanti.length) { div.innerHTML=`<p class="hint">Nessun partecipante.</p>`; return; }
+  if (!Array.isArray(state.partecipanti) || !state.partecipanti.length) { div.innerHTML=`<p class="hint">${t("adminui.no_participants")}</p>`; return; }
   div.innerHTML=state.partecipanti.map(p=>{
     const rosa=state.rose[p.id];
     const nonAtt=rosa?Object.entries(rosa).flatMap(([r,arr])=>r!=="A"?arr.map(g=>({...g,ruolo:r})):[]): [];
     const opts=nonAtt.length
       ?nonAtt.map(g=>`<option value="${_escHtml(g.nome)}" ${p.capitanoGiocatore===g.nome?"selected":""}>${_escHtml(g.nome)} (${g.ruolo}) – ${g.nazione}</option>`).join("")
-      :"<option value=''>Carica prima la rosa</option>";
+      :`<option value=''>${t("adminui.load_rosa_first")}</option>`;
     return `<div class="capitano-row">
       <span>${_escHtml(p.nome)}</span>
-      <select data-pid="${p.id}" class="sel-cap"><option value="">– Nessuno –</option>${opts}</select>
+      <select data-pid="${p.id}" class="sel-cap"><option value="">${t("adminui.opt_none")}</option>${opts}</select>
     </div>`;
   }).join("");
   div.querySelectorAll(".sel-cap").forEach(sel=>{
     sel.addEventListener("change",function(){
       const part=state.partecipanti.find(p=>p.id===this.dataset.pid);
-      if(part){part.capitanoGiocatore=this.value||null;saveState();toast("Capitano salvato!");}
+      if(part){part.capitanoGiocatore=this.value||null;saveState();toast(t("toast.captain_saved"));}
     });
   });
 }
@@ -1801,7 +1802,7 @@ document.getElementById("btnExportJSON")?.addEventListener("click", () => {
   const a    = document.createElement("a");
   a.href = url; a.download = `fantasy_arena_backup_${new Date().toISOString().slice(0,10)}.json`;
   a.click(); URL.revokeObjectURL(url);
-  toast("Backup esportato!");
+  toast(t("toast.backup_exported"));
 });
 
 document.getElementById("btnImportJSON")?.addEventListener("click", () => {
@@ -1815,13 +1816,13 @@ document.getElementById("importJSONInput")?.addEventListener("change", e => {
     try {
       const data = JSON.parse(ev.target.result);
       if (!data.partecipanti) throw new Error("Formato non valido");
-      if (!confirm(`Importare i dati? Sovrascriverà i dati attuali.`)) return;
+      if (!confirm(t("confirm.import_data"))) return;
       state = data;
       saveState();
       renderAdmin();
-      toast("Dati importati con successo!");
+      toast(t("toast.data_imported"));
     } catch(err) {
-      toast("Errore: file JSON non valido.", true);
+      toast(t("toast.json_invalid"), true);
     }
   };
   reader.readAsText(file);
@@ -1832,11 +1833,11 @@ document.getElementById("importJSONInput")?.addEventListener("change", e => {
 document.getElementById("btnSyncNow")?.addEventListener("click", () => {
   const res = document.getElementById("syncResult");
   if (!window._fbReady) {
-    res.style.color="var(--red)"; res.textContent="Firebase non configurato. Modifica index.html.";
+    res.style.color="var(--red)"; res.textContent=t("adminui.fb_not_configured");
     return;
   }
   syncToFirebase();
-  res.style.color="var(--green)"; res.textContent="✓ Sync avviato!";
+  res.style.color="var(--green)"; res.textContent=t("adminui.sync_started");
   setTimeout(()=>res.textContent="",3000);
 });
 
@@ -1852,7 +1853,7 @@ rosaFileInput.addEventListener("change",e=>{if(e.target.files[0])processRosaFile
 function processRosaFile(file) {
   const partId=document.getElementById("selectPartecipanteImport").value;
   const res=document.getElementById("importResult");
-  if (!partId) { res.style.color="var(--red)"; res.textContent="Seleziona prima un partecipante!"; return; }
+  if (!partId) { res.style.color="var(--red)"; res.textContent=t("adminui.select_participant_first"); return; }
   const ext=file.name.split(".").pop().toLowerCase();
   if (ext==="csv") {
     const reader=new FileReader();
@@ -1861,13 +1862,13 @@ function processRosaFile(file) {
       if (rosa) {
         state.rose[partId]=rosa; syncGiocatori(); saveState();
         const counts=Object.entries(rosa).map(([r,a])=>`${r}:${a.length}`).join(" ");
-        res.style.color="var(--green)"; res.textContent=`✓ Rosa importata! (${counts})`;
-        renderCapitanoForm(); renderRoseStatus(); toast("Rosa caricata!");
-      } else { res.style.color="var(--red)"; res.textContent="Formato non riconosciuto."; }
+        res.style.color="var(--green)"; res.textContent=t("adminui.rosa_imported",{counts});
+        renderCapitanoForm(); renderRoseStatus(); toast(t("toast.rosa_loaded"));
+      } else { res.style.color="var(--red)"; res.textContent=t("adminui.format_unrecognized"); }
     };
     reader.readAsText(file);
   } else {
-    res.style.color="var(--accent2)"; res.textContent="Per Excel: salva come CSV poi ricarica.";
+    res.style.color="var(--accent2)"; res.textContent=t("adminui.excel_hint");
   }
 }
 
@@ -1941,7 +1942,7 @@ function syncGiocatori(){
 
 // ── MODAL MANUALE ─────────────────────────────────────────────
 document.getElementById("btnManualRosa")?.addEventListener("click",()=>{
-  populateSel("manualPartSelect",state.partecipanti,"nome","id","– Seleziona –","");
+  populateSel("manualPartSelect",state.partecipanti,"nome","id",t("ui.select_dash"),"");
   buildManualForm(document.getElementById("manualPartSelect").value);
   document.getElementById("modalManual").style.display="flex";
 });
@@ -1955,9 +1956,9 @@ function buildManualForm(partId) {
   form.innerHTML=Object.entries(RUOLI).map(([ruolo,nome])=>{
     const rows=(rosa[ruolo]||[]).map((g,i)=>manualRow(ruolo,i,g.nome,g.nazione)).join("");
     return `<div class="manual-ruolo-section" data-ruolo="${ruolo}">
-      <div class="manual-ruolo-title"><span class="ruolo-badge ruolo-${ruolo}">${ruolo}</span><span>${_escHtml(nome)}</span></div>
+      <div class="manual-ruolo-title"><span class="ruolo-badge ruolo-${ruolo}">${ruolo}</span><span>${t("roles."+ruolo+"s")}</span></div>
       <div class="manual-giocatori-list" id="manList_${ruolo}">${rows}</div>
-      <button class="btn-add-gioc" data-add="${ruolo}">+ Aggiungi ${ruolo}</button>
+      <button class="btn-add-gioc" data-add="${ruolo}">${t("manual.add_role",{ruolo})}</button>
     </div>`;
   }).join("");
   form.querySelectorAll("[data-add]").forEach(btn=>{
@@ -1973,8 +1974,8 @@ function buildManualForm(partId) {
 function manualRow(ruolo,idx,nome,nazione) {
   const opts=NAZIONALI.map(n=>`<option value="${n}" ${n===nazione?"selected":""}>${n}</option>`).join("");
   return `<div class="manual-gioc-row" data-ruolo="${ruolo}">
-    <input type="text" class="inp-man-nome" placeholder="Nome giocatore" value="${_escHtml(nome)}">
-    <select class="inp-man-naz"><option value="">– Nazione –</option>${opts}</select>
+    <input type="text" class="inp-man-nome" placeholder="${t("manual.player_name_ph")}" value="${_escHtml(nome)}">
+    <select class="inp-man-naz"><option value="">${t("manual.opt_nation")}</option>${opts}</select>
     <button class="btn-rm-gioc" type="button">✕</button>
   </div>`;
 }
@@ -1983,7 +1984,7 @@ document.getElementById("manualRosaForm")?.addEventListener("click",e=>{
 });
 document.getElementById("btnSalvaManual")?.addEventListener("click",()=>{
   const partId=document.getElementById("manualPartSelect").value;
-  if (!partId){toast("Seleziona un partecipante!",true);return;}
+  if (!partId){toast(t("toast.select_participant"),true);return;}
   const rosa={P:[],D:[],C:[],A:[]};
   document.querySelectorAll("#manualRosaForm .manual-gioc-row").forEach(row=>{
     const r=row.dataset.ruolo,nome=row.querySelector(".inp-man-nome").value.trim();
@@ -1991,11 +1992,11 @@ document.getElementById("btnSalvaManual")?.addEventListener("click",()=>{
     if(nome&&naz&&rosa[r])rosa[r].push({nome,nazione:naz});
   });
   const tot=Object.values(rosa).reduce((s,a)=>s+a.length,0);
-  if(!tot){toast("Nessun giocatore inserito!",true);return;}
+  if(!tot){toast(t("toast.no_players_entered"),true);return;}
   state.rose[partId]=rosa;syncGiocatori();saveState();
   renderCapitanoForm();renderRoseStatus();
   document.getElementById("modalManual").style.display="none";
-  toast(`Rosa salvata! (${tot} giocatori)`);
+  toast(t("toast.rosa_saved",{tot}));
 });
 
 
@@ -2010,12 +2011,12 @@ function renderGrafico() {
 
   if (!state.partecipanti || !state.partecipanti.length) {
     if (_graficoChart) { _graficoChart.destroy(); _graficoChart = null; }
-    wrap.innerHTML = `<div class="empty-state"><div class="icon">📈</div><p>Nessun dato disponibile.</p></div>`;
+    wrap.innerHTML = `<div class="empty-state"><div class="icon">📈</div><p>${t("common.no_data")}</p></div>`;
     return;
   }
 
   if (typeof Chart === "undefined") {
-    wrap.innerHTML = `<div class="empty-state"><p>Grafico non disponibile offline.</p></div>`;
+    wrap.innerHTML = `<div class="empty-state"><p>${t("ui.chart_offline")}</p></div>`;
     return;
   }
 
@@ -2034,7 +2035,7 @@ function renderGrafico() {
   const playedIds   = giornateIds.filter(id => now >= (GIORNATE_KICKOFF[id] || 0));
 
   if (!playedIds.length) {
-    wrap.innerHTML = `<div class="empty-state"><div class="icon">📈</div><p>Il torneo non è ancora iniziato.</p></div>`;
+    wrap.innerHTML = `<div class="empty-state"><div class="icon">📈</div><p>${t("ui.tournament_not_started")}</p></div>`;
     return;
   }
 
@@ -2115,12 +2116,12 @@ function renderGrafico() {
   const filterBtns = [
     { mode: "top5",  label: "Top 5"  },
     { mode: "top10", label: "Top 10" },
-    { mode: "tutti", label: "Tutti"  },
+    { mode: "tutti", label: t("giocatori.all")  },
   ].map(({ mode, label }) =>
     `<button class="grafico-filter-btn${_graficoFilterMode === mode ? " grafico-filter-btn--active" : ""}" data-mode="${mode}">${label}</button>`
   ).join("");
   const meBadge = myPart && !meInTop
-    ? `<span class="grafico-me-badge">+ ${_escHtml(myPart.nome)} (tu)</span>` : "";
+    ? `<span class="grafico-me-badge">${t("grafico.you_badge",{nome:_escHtml(myPart.nome)})}</span>` : "";
 
   if (_graficoChart) { _graficoChart.destroy(); _graficoChart = null; }
 
@@ -2229,11 +2230,11 @@ function renderChat() {
   if (!wrap) return;
 
   if (!currentLegaId) {
-    if (msgEl) msgEl.innerHTML = `<div class="chat-empty">Entra in una lega per usare la chat.</div>`;
+    if (msgEl) msgEl.innerHTML = `<div class="chat-empty">${t("chat.join_league")}</div>`;
     return;
   }
   if (!currentUser) {
-    if (msgEl) msgEl.innerHTML = `<div class="chat-empty">Accedi per usare la chat.</div>`;
+    if (msgEl) msgEl.innerHTML = `<div class="chat-empty">${t("chat.login")}</div>`;
     return;
   }
 
@@ -2274,7 +2275,7 @@ function _appendChatMessage(msg, key) {
   const msgEl = document.getElementById("chatMessages");
   if (!msgEl) return;
   const isMine = currentUser && msg.uid === currentUser.uid;
-  const time = msg.ts ? new Date(msg.ts).toLocaleTimeString("it-IT", { hour:"2-digit", minute:"2-digit" }) : "";
+  const time = msg.ts ? new Date(msg.ts).toLocaleTimeString(currentLang === "en" ? "en-GB" : "it-IT", { hour:"2-digit", minute:"2-digit" }) : "";
   const div = document.createElement("div");
   div.className = `chat-msg${isMine ? " mine" : ""}`;
   div.dataset.key = key;
@@ -2294,8 +2295,8 @@ function _escHtml(str) {
 
 async function _sendChatMessage(text) {
   if (!currentLegaId || !currentUser || !text) return;
-  if (!window._push || !window._db) { toast("Firebase non disponibile", true); return; }
-  const nome = currentUser.displayName || currentUser.email?.split("@")[0] || "Anonimo";
+  if (!window._push || !window._db) { toast(t("toast.firebase_unavailable"), true); return; }
+  const nome = currentUser.displayName || currentUser.email?.split("@")[0] || t("chat.anonymous");
   try {
     await window._push(window._ref(window._db, `leghe/${currentLegaId}/chat`), {
       uid: currentUser.uid,
@@ -2304,7 +2305,7 @@ async function _sendChatMessage(text) {
       ts: Date.now()
     });
   } catch(e) {
-    toast("Errore invio messaggio", true);
+    toast(t("toast.message_send_error"), true);
     console.error(e);
   }
 }
@@ -2328,14 +2329,14 @@ function urlBase64ToUint8Array(base64String) {
 
 async function subscribeToPush() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-    toast("Push non supportato dal browser", true); return;
+    toast(t("toast.push_unsupported"), true); return;
   }
   if (!currentLegaId || !currentUser) {
-    toast("Entra in una lega per attivare le notifiche", true); return;
+    toast(t("toast.push_join_league"), true); return;
   }
   try {
     const permission = await Notification.requestPermission();
-    if (permission !== "granted") { toast("Notifiche non autorizzate", true); return; }
+    if (permission !== "granted") { toast(t("toast.push_not_authorized"), true); return; }
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
@@ -2347,11 +2348,11 @@ async function subscribeToPush() {
       body: JSON.stringify({ subscription: sub.toJSON(), legaId: currentLegaId, uid: currentUser.uid })
     });
     if (!res.ok) throw new Error("Server error");
-    toast("🔔 Notifiche attivate!");
+    toast(t("toast.push_enabled"));
     _updatePushBtn(true);
   } catch(e) {
     console.error(e);
-    toast("Errore attivazione notifiche", true);
+    toast(t("toast.push_enable_error"), true);
   }
 }
 
@@ -2360,17 +2361,17 @@ async function unsubscribeFromPush() {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (sub) await sub.unsubscribe();
-    toast("🔕 Notifiche disattivate");
+    toast(t("toast.push_disabled"));
     _updatePushBtn(false);
   } catch(e) {
-    toast("Errore disattivazione notifiche", true);
+    toast(t("toast.push_disable_error"), true);
   }
 }
 
 async function _updatePushBtn(subscribed) {
   const btn = document.getElementById("btnPushToggle");
   if (!btn) return;
-  btn.textContent = subscribed ? "🔕 Disattiva notifiche" : "🔔 Attiva notifiche";
+  btn.textContent = subscribed ? t("push.toggle_off") : t("push.toggle_on");
   btn.onclick = subscribed ? unsubscribeFromPush : subscribeToPush;
 }
 
@@ -2607,7 +2608,7 @@ function renderSostituzioni() {
   const div = document.getElementById("sostituzioniForm");
   if (!div) return;
   if (!state.partecipanti || !state.partecipanti.length) {
-    div.innerHTML = `<p class="hint">Nessun partecipante.</p>`; return;
+    div.innerHTML = `<p class="hint">${t("adminui.no_participants")}</p>`; return;
   }
 
   // ── Filtro partecipante ──
@@ -2617,7 +2618,7 @@ function renderSostituzioni() {
 
   const filterBar = `<div class="sost-filter-bar">
     <div class="filter-item">
-      <label>Partecipante</label>
+      <label>${t("adminui.participant_label")}</label>
       <select id="sostPartSelect">${partOpts}</select>
     </div>
   </div>`;
@@ -2656,8 +2657,8 @@ function renderSostituzioni() {
         <span class="sost-arrow">→</span>
         <span class="sost-in">▲ ${_escHtml(inNome)}</span>
         <span class="sost-naz">(${naz})</span>
-        <button class="sost-edit-admin" data-pid="${p.id}" data-fid="${f.id}" data-idx="${si}" data-type="${isAdminFin ? 'admin' : 'player'}" data-uid="${uid || ''}" title="Modifica">✏️</button>
-        <button class="btn-del sost-del" data-pid="${p.id}" data-fid="${f.id}" data-idx="${si}" data-type="${isAdminFin ? 'admin' : 'player'}" data-uid="${uid || ''}" title="Elimina">🗑️</button>
+        <button class="sost-edit-admin" data-pid="${p.id}" data-fid="${f.id}" data-idx="${si}" data-type="${isAdminFin ? 'admin' : 'player'}" data-uid="${uid || ''}" title="${t("ui.edit")}">✏️</button>
+        <button class="btn-del sost-del" data-pid="${p.id}" data-fid="${f.id}" data-idx="${si}" data-type="${isAdminFin ? 'admin' : 'player'}" data-uid="${uid || ''}" title="${t("common.delete")}">🗑️</button>
       </div>`;
     });
   }).join("");
@@ -2678,64 +2679,64 @@ function renderSostituzioni() {
 
     // Header finestra con pulsante apri/chiudi
     const usedBadge = ruoliUsati.length
-      ? `<span style="font-size:11px;color:var(--text2)">Ruoli usati: ${ruoliUsati.join(", ")}</span>` : "";
+      ? `<span style="font-size:11px;color:var(--text2)">${t("sost.roles_used",{list:ruoliUsati.join(", ")})}</span>` : "";
     const canOpen = rosa && !limitRagg && ruoliDisp.length > 0;
-    const btnLabel = isAperta ? "▲ Chiudi" : "＋ Aggiungi sostituzione";
+    const btnLabel = isAperta ? t("sost.close_toggle") : t("sost.add_sost");
     const btnStyle = isAperta ? "btn-sec" : "btn-primary";
 
     let formHtml = "";
     if (isAperta) {
-      const ruoliOpts = ruoliDisp.map(r => `<option value="${r}">${r} – ${RUOLI[r]}</option>`).join("");
+      const ruoliOpts = ruoliDisp.map(r => `<option value="${r}">${r} – ${t("roles."+r+"s")}</option>`).join("");
       formHtml = `<div class="sost-form-row" data-pid="${p.id}" data-fid="${f.id}">
         <div class="filter-item">
-          <label>Ruolo</label>
+          <label>${t("sost.role")}</label>
           <select class="sost-sel-ruolo" data-pid="${p.id}" data-fid="${f.id}">${ruoliOpts}</select>
         </div>
         <div class="filter-item">
-          <label>▼ Togli (OUT)</label>
-          <select class="sost-sel-out" data-pid="${p.id}" data-fid="${f.id}"><option value="">– Seleziona –</option></select>
+          <label>${t("sost.out_label")}</label>
+          <select class="sost-sel-out" data-pid="${p.id}" data-fid="${f.id}"><option value="">${t("ui.select_dash")}</option></select>
         </div>
         <div class="filter-item">
-          <label>▲ Metti (IN)</label>
-          <select class="sost-sel-in" data-pid="${p.id}" data-fid="${f.id}"><option value="">– prima seleziona OUT –</option></select>
+          <label>${t("sost.in_label")}</label>
+          <select class="sost-sel-in" data-pid="${p.id}" data-fid="${f.id}"><option value="">${t("sost.select_out_first")}</option></select>
         </div>
-        <button class="btn-primary sost-btn-add" data-pid="${p.id}" data-fid="${f.id}" style="align-self:flex-end">✓ Conferma</button>
+        <button class="btn-primary sost-btn-add" data-pid="${p.id}" data-fid="${f.id}" style="align-self:flex-end">${t("sost.confirm_btn")}</button>
       </div>
       <div class="sost-nuovo-wrap" id="sostNuovo_${p.id}_${f.id}" style="display:none">
         <div class="sost-nuovo-box">
-          <p style="font-size:12px;color:var(--accent);font-weight:700;margin-bottom:10px">✏️ Nuovo giocatore — nazione e ruolo verranno ereditati automaticamente</p>
+          <p style="font-size:12px;color:var(--accent);font-weight:700;margin-bottom:10px">${t("sost.new_player_note")}</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
             <div class="filter-item" style="flex:1;min-width:150px">
-              <label>Nome giocatore</label>
-              <input type="text" class="sost-nuovo-nome" placeholder="Es. Camavinga" data-pid="${p.id}" data-fid="${f.id}">
+              <label>${t("sost.player_name_label")}</label>
+              <input type="text" class="sost-nuovo-nome" placeholder="${t("sost.player_name_ph")}" data-pid="${p.id}" data-fid="${f.id}">
             </div>
             <div style="display:flex;flex-direction:column;gap:4px">
-              <label style="font-size:11px;color:var(--text2)">Nazione</label>
+              <label style="font-size:11px;color:var(--text2)">${t("sost.nation_label")}</label>
               <span class="sost-nuovo-naz-label" style="font-size:13px;font-weight:700;color:var(--text2);padding:8px 11px;background:var(--bg);border:1px solid var(--border);border-radius:6px;min-width:100px">–</span>
             </div>
             <div style="display:flex;flex-direction:column;gap:4px">
-              <label style="font-size:11px;color:var(--text2)">Ruolo</label>
+              <label style="font-size:11px;color:var(--text2)">${t("sost.role")}</label>
               <span class="sost-nuovo-ruolo-label" style="font-size:13px;font-weight:700;color:var(--text2);padding:8px 11px;background:var(--bg);border:1px solid var(--border);border-radius:6px;min-width:40px">–</span>
             </div>
-            <button class="btn-primary sost-btn-nuovo" data-pid="${p.id}" data-fid="${f.id}" style="align-self:flex-end">+ Aggiungi</button>
+            <button class="btn-primary sost-btn-nuovo" data-pid="${p.id}" data-fid="${f.id}" style="align-self:flex-end">${t("sost.add_btn")}</button>
           </div>
         </div>
       </div>`;
     }
 
     const limitMsg = !rosa
-      ? `<p class="hint" style="margin:0">Carica prima la rosa.</p>`
+      ? `<p class="hint" style="margin:0">${t("sost.load_rosa_first")}</p>`
       : limitRagg
-      ? `<p class="hint" style="margin:0;color:var(--red)">Limite di ${MAX_SOST_TOTALI} sostituzioni totali raggiunto.</p>`
+      ? `<p class="hint" style="margin:0;color:var(--red)">${t("sost.limit_reached",{n:MAX_SOST_TOTALI})}</p>`
       : ruoliDisp.length === 0
-      ? `<p class="hint" style="margin:0">Tutti i ruoli già usati in questa finestra.</p>`
+      ? `<p class="hint" style="margin:0">${t("sost.all_roles_used")}</p>`
       : "";
 
     return `<div class="sost-finestra-block">
       <div class="sost-finestra-title">
         <span class="sost-finestra-badge">F${f.id}</span>
-        <span style="font-weight:700">${f.label}</span>
-        <span class="hint" style="margin:0;font-size:11px">${f.desc}</span>
+        <span style="font-weight:700">${t("sost.finestra_label",{n:f.id})}</span>
+        <span class="hint" style="margin:0;font-size:11px">${t("sost.finestra_desc"+f.id)}</span>
         ${usedBadge}
         <div style="margin-left:auto">
           ${canOpen
@@ -2751,7 +2752,7 @@ function renderSostituzioni() {
     `<div class="sost-partecipante-block">
       <div class="sost-part-header">
         <span class="sost-part-nome">${_escHtml(p.nome)}</span>
-        <span class="sost-counter ${totRim===0?"zero":totRim<=1?"low":""}">${totUsate}/${MAX_SOST_TOTALI} sostituzioni usate</span>
+        <span class="sost-counter ${totRim===0?"zero":totRim<=1?"low":""}">${t("sost.counter",{used:totUsate,max:MAX_SOST_TOTALI})}</span>
       </div>
       ${storicoRows ? `<div class="sost-storico">${storicoRows}</div>` : ""}
       ${finestreHtml}
@@ -2793,12 +2794,12 @@ function populateSostOut(ruoloSel) {
   if (!rosa || !ruolo) return;
 
   const capitanoNomeAdmin = state.partecipanti?.find(p => p.id === pid)?.capitanoGiocatore || null;
-  outSel.innerHTML = `<option value="">– Seleziona –</option>` +
+  outSel.innerHTML = `<option value="">${t("ui.select_dash")}</option>` +
     (rosa[ruolo] || [])
       .filter(g => g.nome !== capitanoNomeAdmin)  // il capitano non può essere sostituito
       .map(g => `<option value="${_escHtml(g.nome)}" data-naz="${g.nazione}">${_escHtml(g.nome)} (${g.nazione})</option>`)
       .join("");
-  inSel.innerHTML = `<option value="">– prima seleziona OUT –</option>`;
+  inSel.innerHTML = `<option value="">${t("sost.select_out_first")}</option>`;
 
   // reset nuovo box
   const nuovoWrap = document.getElementById(`sostNuovo_${pid}_${fid}`);
@@ -2809,15 +2810,15 @@ function populateSostOut(ruoloSel) {
     const naz = opt?.dataset?.naz;
     const nuovoWrap2 = document.getElementById(`sostNuovo_${pid}_${fid}`);
     if (!naz) {
-      inSel.innerHTML = `<option value="">– prima seleziona OUT –</option>`;
+      inSel.innerHTML = `<option value="">${t("sost.select_out_first")}</option>`;
       if (nuovoWrap2) nuovoWrap2.style.display = "none";
       return;
     }
     // Tutti i giocatori noti stessa nazione + ruolo, escluso OUT
     const candidati = getGiocatoriNazioneRuolo(naz, ruolo, this.value);
-    inSel.innerHTML = `<option value="">– Seleziona –</option>` +
+    inSel.innerHTML = `<option value="">${t("ui.select_dash")}</option>` +
       candidati.map(g => `<option value="${_escHtml(g.nome)}">${_escHtml(g.nome)}</option>`).join("") +
-      `<option value="__nuovo__">✏️ Nuovo giocatore...</option>`;
+      `<option value="__nuovo__">${t("sost.new_player_opt")}</option>`;
 
     // Update nuovo box labels
     if (nuovoWrap2) {
@@ -2841,7 +2842,7 @@ function populateSostOut(ruoloSel) {
 }
 
 function confirmaSostituzione(pid, fid, ruolo, outNome, naz, inNome) {
-  if (!ruolo || !outNome || !inNome || !naz) { toast("Compila tutti i campi!", true); return false; }
+  if (!ruolo || !outNome || !inNome || !naz) { toast(t("toast.fill_all_fields"), true); return false; }
   if (!state.sostituzioni) state.sostituzioni = {};
   if (!state.sostituzioni[pid]) state.sostituzioni[pid] = {};
   if (!state.sostituzioni[pid][fid]) state.sostituzioni[pid][fid] = [];
@@ -2857,7 +2858,7 @@ function confirmaSostituzione(pid, fid, ruolo, outNome, naz, inNome) {
   _finestreAperte[`${pid}_${fid}`] = false;
   saveState();
   renderAdmin();
-  toast(`✓ ${outNome} → ${inNome} (${ruolo}, F${fid})`);
+  toast(t("toast.sost_done",{out:outNome,in:inNome,ruolo,fid}));
   return true;
 }
 
@@ -2875,7 +2876,7 @@ document.addEventListener("click", e => {
     const naz     = outSel.options[outSel.selectedIndex]?.dataset?.naz;
     const inVal   = inSel.value;
     if (inVal === "__nuovo__" || inVal === "") {
-      toast("Seleziona un giocatore IN, oppure usa il box 'Nuovo giocatore'", true); return;
+      toast(t("toast.select_in_player"), true); return;
     }
     confirmaSostituzione(pid, fid, ruolo, outNome, naz, inVal);
   }
@@ -2892,7 +2893,7 @@ document.addEventListener("click", e => {
     const outNome = outSel?.value;
     const naz    = outSel?.options[outSel.selectedIndex]?.dataset?.naz;
     const inNome = wrap.querySelector(".sost-nuovo-nome")?.value?.trim();
-    if (!inNome) { toast("Inserisci il nome del giocatore!", true); return; }
+    if (!inNome) { toast(t("toast.enter_player_name"), true); return; }
     confirmaSostituzione(pid, fid, ruolo, outNome, naz, inNome);
   }
 
@@ -2903,10 +2904,10 @@ document.addEventListener("click", e => {
     const idx  = parseInt(e.target.dataset.idx);
     const type = e.target.dataset.type;
     const uid  = e.target.dataset.uid;
-    if (!confirm("Eliminare questa sostituzione?")) return;
+    if (!confirm(t("confirm.delete_sost"))) return;
     _adminDeleteSost(pid, fid, idx, type, uid).then(() => {
       renderAdmin();
-      toast("Sostituzione eliminata.");
+      toast(t("toast.sost_deleted"));
     });
   }
 
@@ -2920,7 +2921,7 @@ document.addEventListener("click", e => {
     _adminDeleteSost(pid, fid, idx, type, uid).then(() => {
       _finestreAperte[`${pid}_${fid}`] = true;
       renderAdmin();
-      toast("Sostituzione rimossa — modifica e riconferma.");
+      toast(t("toast.sost_removed_edit"));
     });
   }
 });
@@ -2977,10 +2978,10 @@ document.addEventListener("click", e => {
     });
     saveState();
     const res = document.getElementById("giornataResult");
-    if (res) { res.style.color="var(--green)"; res.textContent=`✓ Giornata ${GIORNATE[sel.value]} impostata come corrente!`; }
+    if (res) { res.style.color="var(--green)"; res.textContent=t("toast.giornata_set",{g:GIORNATE[sel.value]}); }
     renderClassifica();
     renderGiornata();
-    toast(`Giornata ${GIORNATE[sel.value]} impostata!`);
+    toast(t("toast.giornata_set",{g:GIORNATE[sel.value]}));
   }
 });
 
@@ -3023,15 +3024,15 @@ function renderSidebar() {
     let html = `<div class="sidebar-profile">
       <div class="sidebar-avatar">${(currentUser.displayName||currentUser.email||"U")[0].toUpperCase()}</div>
       <div class="sidebar-user-info">
-        <div class="sidebar-username">${_escHtml(currentUser.displayName || "Utente")}</div>
+        <div class="sidebar-username">${_escHtml(currentUser.displayName || t("lobby.user_default"))}</div>
         <div class="sidebar-email">${_escHtml(currentUser.email)}</div>
       </div>
     </div>
     <hr class="sidebar-divider">
-    <div class="sidebar-leghe-title">Le tue Leghe</div>
-    <div id="sidebarLegheList"><div class="sidebar-loading">⏳ Caricamento...</div></div>
+    <div class="sidebar-leghe-title">${t("lobby.your_leagues")}</div>
+    <div id="sidebarLegheList"><div class="sidebar-loading">${t("lobby.loading")}</div></div>
     <hr class="sidebar-divider">
-    <button class="sidebar-btn sidebar-btn-danger" id="btnSidebarSignOut">⏏ Esci dall'account</button>`;
+    <button class="sidebar-btn sidebar-btn-danger" id="btnSidebarSignOut">⏏ ${t("lobby.signout_account")}</button>`;
     content.innerHTML = html;
 
     document.getElementById("btnSidebarSignOut")?.addEventListener("click", async () => {
@@ -3046,7 +3047,7 @@ function renderSidebar() {
         const list = document.getElementById("sidebarLegheList");
         if (!list) return;
         if (!userLeghe.length) {
-          list.innerHTML = '<div class="sidebar-no-leghe">Nessuna lega ancora.<br>Creane una dalla home.</div>';
+          list.innerHTML = `<div class="sidebar-no-leghe">${t("lobby.no_leagues")}</div>`;
           return;
         }
         list.innerHTML = userLeghe.map(([id, l]) => `
@@ -3067,8 +3068,8 @@ function renderSidebar() {
         <button class="auth-tab" data-tab="register">${t("sidebar.tab_register")}</button>
       </div>
       <div id="sidebarAuthLogin" class="auth-form">
-        <div class="field-group"><label>Email</label><input type="email" id="sidebarEmail" placeholder="tua@email.com" autocomplete="email"></div>
-        <div class="field-group"><label>Password</label><input type="password" id="sidebarPwd" placeholder="Password" autocomplete="current-password"></div>
+        <div class="field-group"><label>${t("ui.email_label")}</label><input type="email" id="sidebarEmail" placeholder="${t("ui.email_ph")}" autocomplete="email"></div>
+        <div class="field-group"><label>${t("ui.password_label")}</label><input type="password" id="sidebarPwd" placeholder="${t("ui.password_ph")}" autocomplete="current-password"></div>
         <button class="btn-primary" id="btnSidebarLogin" style="width:100%">${t("sidebar.btn_login")}</button>
         <p class="pwd-error" id="sidebarLoginErr"></p>
         <p style="text-align:center;margin-top:8px">
@@ -3077,7 +3078,7 @@ function renderSidebar() {
       </div>
       <div id="sidebarAuthReset" class="auth-form" style="display:none">
         <p style="font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.5">${t("sidebar.reset_desc")}</p>
-        <div class="field-group"><label>Email</label><input type="email" id="sidebarResetEmail" placeholder="tua@email.com" autocomplete="email"></div>
+        <div class="field-group"><label>${t("ui.email_label")}</label><input type="email" id="sidebarResetEmail" placeholder="${t("ui.email_ph")}" autocomplete="email"></div>
         <button class="btn-primary" id="btnSidebarReset" style="width:100%">${t("sidebar.reset_btn")}</button>
         <p class="pwd-error" id="sidebarResetErr"></p>
         <p style="text-align:center;margin-top:8px">
@@ -3085,10 +3086,10 @@ function renderSidebar() {
         </p>
       </div>
       <div id="sidebarAuthRegister" class="auth-form" style="display:none">
-        <div class="field-group"><label>Nome e Cognome</label><input type="text" id="sidebarNome" placeholder="Es. Mario Rossi" autocomplete="name"></div>
-        <div class="field-group"><label>Email</label><input type="email" id="sidebarRegEmail" placeholder="tua@email.com" autocomplete="email"></div>
-        <div class="field-group"><label>Password</label><input type="password" id="sidebarRegPwd" placeholder="Min 6 caratteri" autocomplete="new-password"></div>
-        <button class="btn-primary" id="btnSidebarRegister" style="width:100%">Crea account</button>
+        <div class="field-group"><label>${t("ui.fullname_label")}</label><input type="text" id="sidebarNome" placeholder="${t("ui.fullname_ph")}" autocomplete="name"></div>
+        <div class="field-group"><label>${t("ui.email_label")}</label><input type="email" id="sidebarRegEmail" placeholder="${t("ui.email_ph")}" autocomplete="email"></div>
+        <div class="field-group"><label>${t("ui.password_label")}</label><input type="password" id="sidebarRegPwd" placeholder="${t("ui.min6_ph")}" autocomplete="new-password"></div>
+        <button class="btn-primary" id="btnSidebarRegister" style="width:100%">${t("auth.create_account")}</button>
         <p class="pwd-error" id="sidebarRegErr"></p>
       </div>`;
 
@@ -3118,7 +3119,7 @@ function renderSidebar() {
       const email = document.getElementById("sidebarResetEmail").value.trim();
       const err = document.getElementById("sidebarResetErr");
       const btn = document.getElementById("btnSidebarReset");
-      if (!email) { err.textContent = "Inserisci la tua email."; err.style.color="var(--red)"; return; }
+      if (!email) { err.textContent = t("ui.enter_email"); err.style.color="var(--red)"; return; }
       btn.textContent = "⏳..."; btn.disabled = true;
       const res = await resetPassword(email);
       btn.disabled = false;
@@ -3128,7 +3129,7 @@ function renderSidebar() {
       } else {
         err.style.color = "var(--green)";
         err.textContent = t("sidebar.reset_sent");
-        btn.textContent = "✓ Inviata";
+        btn.textContent = t("ui.sent_short");
       }
     });
 
@@ -3136,7 +3137,7 @@ function renderSidebar() {
       const email = document.getElementById("sidebarEmail").value.trim();
       const pwd = document.getElementById("sidebarPwd").value;
       const err = document.getElementById("sidebarLoginErr");
-      if (!email||!pwd) { err.textContent="Compila tutti i campi!"; return; }
+      if (!email||!pwd) { err.textContent=t("ui.fill_all_fields"); return; }
       document.getElementById("btnSidebarLogin").textContent="⏳...";
       const res = await signIn(email, pwd);
       if (res.error) { err.textContent=res.error; document.getElementById("btnSidebarLogin").textContent=t("sidebar.btn_login"); return; }
@@ -3151,10 +3152,10 @@ function renderSidebar() {
       const email = document.getElementById("sidebarRegEmail").value.trim();
       const pwd = document.getElementById("sidebarRegPwd").value;
       const err = document.getElementById("sidebarRegErr");
-      if (!nome||!email||!pwd) { err.textContent="Compila tutti i campi!"; return; }
+      if (!nome||!email||!pwd) { err.textContent=t("ui.fill_all_fields"); return; }
       document.getElementById("btnSidebarRegister").textContent="⏳...";
       const res = await signUp(email, pwd, nome);
-      if (res.error) { err.textContent=res.error; document.getElementById("btnSidebarRegister").textContent="Crea account"; }
+      if (res.error) { err.textContent=res.error; document.getElementById("btnSidebarRegister").textContent=t("auth.create_account"); }
     });
   }
 }
@@ -3196,15 +3197,15 @@ function renderHomeJoinForm() {
     const c = document.getElementById("sidebarContent");
     if (!c) return;
     c.innerHTML = `
-      <div class="sidebar-auth-header">🔗 Unisciti a una Lega</div>
-      <div class="sidebar-auth-header" style="font-size:13px;font-weight:500;margin-bottom:6px;">🌍 Leghe Pubbliche</div>
-      <div id="joinLegheList"><p style="color:var(--text2);font-size:13px;">Caricamento...</p></div>
+      <div class="sidebar-auth-header">${t("sidebar.join_league")}</div>
+      <div class="sidebar-auth-header" style="font-size:13px;font-weight:500;margin-bottom:6px;">${t("lobby.public_leagues")}</div>
+      <div id="joinLegheList"><p style="color:var(--text2);font-size:13px;">${t("common.loading")}</p></div>
       <hr class="sidebar-divider">
-      <div class="sidebar-auth-header" style="font-size:13px;font-weight:500;margin-bottom:6px;">🔒 Entra con Codice</div>
-      <p style="font-size:12px;color:var(--text2);margin-bottom:8px">Inserisci il codice lega (es. AB3K7M) o il codice scelto dall'admin.</p>
+      <div class="sidebar-auth-header" style="font-size:13px;font-weight:500;margin-bottom:6px;">${t("lobby.with_code")}</div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:8px">${t("lobby.code_hint")}</p>
       <div class="lobby-form" style="flex-direction:column">
-        <input type="text" id="joinCodiceInput" placeholder="Codice lega..." maxlength="10" style="text-transform:uppercase;width:100%">
-        <button class="btn-primary" id="btnJoinCodice" style="width:100%">Entra →</button>
+        <input type="text" id="joinCodiceInput" placeholder="${t("lobby.code_ph")}" maxlength="10" style="text-transform:uppercase;width:100%">
+        <button class="btn-primary" id="btnJoinCodice" style="width:100%">${t("lobby.enter")}</button>
         <p class="pwd-error" id="joinEntraErr"></p>
       </div>`;
 
@@ -3215,12 +3216,12 @@ function renderHomeJoinForm() {
       if (!listEl) return;
       const pubbliche = Object.entries(idx).filter(([,l]) => l.pubblica);
       if (!pubbliche.length) {
-        listEl.innerHTML = '<p style="color:var(--text2);font-size:13px;">Nessuna lega pubblica disponibile.</p>';
+        listEl.innerHTML = `<p style="color:var(--text2);font-size:13px;">${t("lobby.no_public")}</p>`;
       } else {
         listEl.innerHTML = pubbliche.map(([id, l]) => {
           return `<div class="lega-card" style="margin-bottom:8px">
             <div class="lega-card-name">${_escHtml(l.nome || id)}</div>
-            <button class="btn-primary lega-join-btn" style="margin-top:6px;width:100%" data-id="${id}">Entra →</button>
+            <button class="btn-primary lega-join-btn" style="margin-top:6px;width:100%" data-id="${id}">${t("lobby.enter")}</button>
           </div>`;
         }).join('');
         listEl.querySelectorAll('.lega-join-btn').forEach(btn => {
@@ -3233,11 +3234,11 @@ function renderHomeJoinForm() {
     document.getElementById("btnJoinCodice")?.addEventListener("click", () => {
       const codice = document.getElementById("joinCodiceInput")?.value.trim().toUpperCase();
       const errEl = document.getElementById("joinEntraErr");
-      if (!codice) { errEl.textContent = "Inserisci un codice!"; return; }
-      errEl.textContent = "⏳ Ricerca...";
+      if (!codice) { errEl.textContent = t("lobby.enter_code"); return; }
+      errEl.textContent = t("lobby.searching");
       _resolveCodice(codice).then(id => {
         if (id) joinLegaById(id, closeSidebar);
-        else errEl.textContent = "❌ Codice non trovato.";
+        else errEl.textContent = t("lobby.code_not_found");
       });
     });
   }, 50);
@@ -3253,21 +3254,21 @@ function renderHomeCreateForm() {
     const c = document.getElementById("sidebarContent");
     if (!c) return;
     c.innerHTML = `
-      <div class="sidebar-auth-header">➕ Crea Nuova Lega</div>
+      <div class="sidebar-auth-header">${t("lobby.create_new")}</div>
       <div class="auth-form">
-        <div class="field-group"><label>Nome lega</label><input type="text" id="sbLegaNome" placeholder="Es. Lega degli Amici"></div>
-        <div class="field-group"><label>Tipo</label>
-          <select id="sbLegaTipo"><option value="pubblica">🌍 Pubblica</option><option value="privata">🔒 Privata</option></select>
+        <div class="field-group"><label>${t("lobby.lega_name_label")}</label><input type="text" id="sbLegaNome" placeholder="${t("lobby.lega_name_ph")}"></div>
+        <div class="field-group"><label>${t("lobby.type_label")}</label>
+          <select id="sbLegaTipo"><option value="pubblica">${t("lobby.public")}</option><option value="privata">${t("lobby.private")}</option></select>
         </div>
-        <div class="field-group" id="sbCodiceGroup" style="display:none"><label>Codice accesso</label><input type="text" id="sbLegaCodice" placeholder="Es. AMICI1" maxlength="10"></div>
-        <button class="btn-primary" id="btnSbCrea" style="width:100%">🏆 Crea Lega</button>
+        <div class="field-group" id="sbCodiceGroup" style="display:none"><label>${t("lobby.access_code_label")}</label><input type="text" id="sbLegaCodice" placeholder="${t("lobby.access_code_ph")}" maxlength="10"></div>
+        <button class="btn-primary" id="btnSbCrea" style="width:100%">${t("lobby.create_btn")}</button>
         <p class="parse-result" id="sbCreaResult"></p>
       </div>
       <hr class="sidebar-divider">
-      <div class="sidebar-auth-header">🔒 Entra in una Lega Privata</div>
+      <div class="sidebar-auth-header">${t("lobby.join_private")}</div>
       <div class="lobby-form" style="flex-direction:column">
-        <input type="text" id="sbCodiceInput" placeholder="Codice lega (es. ABC123)" maxlength="10" style="text-transform:uppercase;width:100%">
-        <button class="btn-primary" id="btnSbEntra" style="width:100%">Entra →</button>
+        <input type="text" id="sbCodiceInput" placeholder="${t("lobby.code_ph2")}" maxlength="10" style="text-transform:uppercase;width:100%">
+        <button class="btn-primary" id="btnSbEntra" style="width:100%">${t("lobby.enter")}</button>
         <p class="pwd-error" id="sbEntraErr"></p>
       </div>`;
 
@@ -3280,22 +3281,22 @@ function renderHomeCreateForm() {
       const tipo = document.getElementById("sbLegaTipo").value;
       const codice = document.getElementById("sbLegaCodice")?.value.trim().toUpperCase();
       const res = document.getElementById("sbCreaResult");
-      if (!nome) { res.style.color="var(--red)"; res.textContent="Inserisci il nome!"; return; }
+      if (!nome) { res.style.color="var(--red)"; res.textContent=t("lobby.enter_name"); return; }
       const btn = document.getElementById("btnSbCrea");
       btn.disabled=true; btn.textContent="⏳...";
       const result = await creaLega(nome, tipo==="pubblica", codice);
-      btn.disabled=false; btn.textContent="🏆 Crea Lega";
+      btn.disabled=false; btn.textContent=t("lobby.create_btn");
       if (result) {
         const {legaId,meta} = result;
         const link = `${location.origin}${location.pathname}?lega=${legaId}`;
-        const waMsg = encodeURIComponent(`🏆 Ho creato la lega "${nome}" su ArenaMondiali per i Mondiali 2026!\nEntra qui 👉 ${link}`);
+        const waMsg = encodeURIComponent(t("lobby.wa_created",{nome,link}));
         res.style.color="var(--green)";
         res.innerHTML=`
-          <div style="margin-bottom:8px">✓ Lega <strong>${legaId}</strong> creata!</div>
-          <div style="font-size:11px;color:var(--text2);margin-bottom:10px">Condividi il link con i tuoi amici:</div>
+          <div style="margin-bottom:8px">${t("lobby.league_created",{id:`<strong>${legaId}</strong>`})}</div>
+          <div style="font-size:11px;color:var(--text2);margin-bottom:10px">${t("lobby.share_link")}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn-sec" style="font-size:11px;padding:4px 10px"
-              onclick="navigator.clipboard.writeText('${link}').then(()=>toast('📋 Link copiato!'))">📋 Copia link</button>
+              onclick="navigator.clipboard.writeText('${link}').then(()=>toast(t('toast.link_copied')))">${t("ui.copy_link")}</button>
             <a href="https://wa.me/?text=${waMsg}" target="_blank" rel="noopener"
               style="display:inline-flex;align-items:center;gap:4px;background:#25D366;color:#fff;border:none;border-radius:6px;font-size:11px;padding:4px 10px;cursor:pointer;text-decoration:none;font-weight:600">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.558 4.122 1.529 5.855L.057 23.882l6.198-1.625A11.935 11.935 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.891 0-3.659-.504-5.186-1.385l-.372-.22-3.679.965.98-3.585-.242-.379A9.943 9.943 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
@@ -3309,11 +3310,11 @@ function renderHomeCreateForm() {
     document.getElementById("btnSbEntra")?.addEventListener("click", () => {
       const codice = document.getElementById("sbCodiceInput").value.trim().toUpperCase();
       const err = document.getElementById("sbEntraErr");
-      if (!codice) { err.textContent="Inserisci un codice!"; return; }
-      err.textContent="⏳ Ricerca...";
+      if (!codice) { err.textContent=t("lobby.enter_code"); return; }
+      err.textContent=t("lobby.searching");
       _resolveCodice(codice).then(id=>{
         if(id) joinLegaById(id, closeSidebar);
-        else err.textContent="❌ Codice non trovato.";
+        else err.textContent=t("lobby.code_not_found");
       });
     });
   }, 60);
@@ -3347,7 +3348,7 @@ function exitLega() {
 // ════════════════════════════════════════════════════════════
 
 async function signUp(email, password, nome) {
-  if (!window._fbAuth) return { error: "Firebase Auth non disponibile" };
+  if (!window._fbAuth) return { error: t("auth.fb_unavailable") };
   try {
     const { createUserWithEmailAndPassword, updateProfile } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
     const cred = await createUserWithEmailAndPassword(window._fbAuth, email, password);
@@ -3360,7 +3361,7 @@ async function signUp(email, password, nome) {
 }
 
 async function signIn(email, password) {
-  if (!window._fbAuth) return { error: "Firebase Auth non disponibile" };
+  if (!window._fbAuth) return { error: t("auth.fb_unavailable") };
   try {
     const { signInWithEmailAndPassword } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
     const cred = await signInWithEmailAndPassword(window._fbAuth, email, password);
@@ -3375,7 +3376,7 @@ async function signOut() {
 }
 
 async function resetPassword(email) {
-  if (!window._fbAuth) return { error: "Firebase Auth non disponibile" };
+  if (!window._fbAuth) return { error: t("auth.fb_unavailable") };
   try {
     const { sendPasswordResetEmail } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
     await sendPasswordResetEmail(window._fbAuth, email);
@@ -3385,15 +3386,15 @@ async function resetPassword(email) {
 
 function translateAuthError(code) {
   const map = {
-    "auth/email-already-in-use": "Email già registrata.",
-    "auth/invalid-email": "Email non valida.",
-    "auth/weak-password": "Password troppo debole (min 6 caratteri).",
-    "auth/user-not-found": "Utente non trovato.",
-    "auth/wrong-password": "Password errata.",
-    "auth/invalid-credential": "Credenziali non valide.",
-    "auth/too-many-requests": "Troppi tentativi. Riprova più tardi.",
+    "auth/email-already-in-use": t("auth.email_in_use"),
+    "auth/invalid-email": t("auth.invalid_email"),
+    "auth/weak-password": t("auth.weak_password"),
+    "auth/user-not-found": t("auth.user_not_found"),
+    "auth/wrong-password": t("auth.wrong_password"),
+    "auth/invalid-credential": t("auth.invalid_credential"),
+    "auth/too-many-requests": t("auth.too_many_requests"),
   };
-  return map[code] || "Errore: " + code;
+  return map[code] || t("auth.error_generic",{code});
 }
 
 async function getUserLeghe(uid) {
@@ -3421,113 +3422,113 @@ function renderSuperadminPage() {
   if (!wrap) return;
   wrap.innerHTML = `
     <div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-      <div><h1>⚡ Superadmin</h1><p class="subtitle">Controllo globale su tutte le leghe</p></div>
-      <button class="btn-sec" id="btnSuperLogout">🔒 Esci</button>
+      <div><h1>⚡ Superadmin</h1><p class="subtitle">${t("super.subtitle")}</p></div>
+      <button class="btn-sec" id="btnSuperLogout">${t("super.logout")}</button>
     </div>
     <div class="admin-grid">
       <div class="admin-card">
-        <h3>📅 Giornata Corrente</h3>
-        <p class="hint">Impostata per tutte le leghe.</p>
-        <div class="field-group"><label>Giornata</label>
+        <h3>${t("super.giornata_corrente")}</h3>
+        <p class="hint">${t("super.giornata_desc")}</p>
+        <div class="field-group"><label>${t("voti.giornata")}</label>
           <select id="superGiornata">
-            <option value="1">Giornata 1</option><option value="2">Giornata 2</option>
-            <option value="3">Giornata 3</option><option value="4">Sedicesimi</option>
-            <option value="5">Ottavi</option><option value="6">Quarti</option>
-            <option value="7">Semifinali</option><option value="8">Finale</option>
+            <option value="1">${t("giornate.1")}</option><option value="2">${t("giornate.2")}</option>
+            <option value="3">${t("giornate.3")}</option><option value="4">${t("giornate.4")}</option>
+            <option value="5">${t("giornate.5")}</option><option value="6">${t("giornate.6")}</option>
+            <option value="7">${t("giornate.7")}</option><option value="8">${t("giornate.8")}</option>
           </select>
         </div>
-        <button class="btn-primary" id="btnSuperSalvaGiornata">💾 Salva</button>
+        <button class="btn-primary" id="btnSuperSalvaGiornata">${t("super.save")}</button>
       </div>
       <div class="admin-card">
-        <h3>🗑 Gestione Dati</h3>
-        <p class="hint">Operazioni irreversibili.</p>
+        <h3>${t("super.data_mgmt")}</h3>
+        <p class="hint">${t("super.irreversible")}</p>
         <div style="display:flex;flex-direction:column;gap:8px">
-          <button class="btn-sec" id="btnDelVoti" style="color:var(--orange);border-color:var(--orange)">🗑 Elimina tutti i voti</button>
-          <button class="btn-sec" id="btnDelLeghe" style="color:var(--red);border-color:var(--red)">⚠️ Elimina TUTTE le leghe</button>
-          <button class="btn-sec" id="btnDelAll" style="color:var(--red);border-color:var(--red);font-weight:800">💥 Reset totale</button>
+          <button class="btn-sec" id="btnDelVoti" style="color:var(--orange);border-color:var(--orange)">${t("super.del_all_voti")}</button>
+          <button class="btn-sec" id="btnDelLeghe" style="color:var(--red);border-color:var(--red)">${t("super.del_all_leagues")}</button>
+          <button class="btn-sec" id="btnDelAll" style="color:var(--red);border-color:var(--red);font-weight:800">${t("super.total_reset")}</button>
         </div>
       </div>
       <div class="admin-card" style="grid-column:1/-1">
-        <h3>⚽ Database Giocatori</h3>
-        <p class="hint">Carica un CSV con le colonne <strong>nome</strong>, <strong>squadra</strong>, <strong>ruolo</strong> (in qualsiasi ordine, separatore , o ; o tab). I valori ruolo accettati: <code>P</code> portiere, <code>D</code> difensore, <code>C</code> centrocampista, <code>A</code> attaccante.</p>
+        <h3>${t("super.db_title")}</h3>
+        <p class="hint">${t("super.db_help")}</p>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
           <label class="btn-sec" style="cursor:pointer">
-            📂 Scegli CSV
+            ${t("super.choose_csv")}
             <input type="file" id="superGiocatoriFile" accept=".csv" style="display:none">
           </label>
-          <span id="superGiocatoriFileName" style="font-size:13px;color:var(--text2)">Nessun file selezionato</span>
+          <span id="superGiocatoriFileName" style="font-size:13px;color:var(--text2)">${t("super.no_file")}</span>
         </div>
-        <button class="btn-primary" id="btnSuperCaricaGiocatori" disabled>⬆️ Carica nel Database</button>
-        <button class="btn-sec" id="btnSuperSvuotaGiocatori" style="margin-left:8px;color:var(--red);border-color:var(--red)">🗑 Svuota Database</button>
-        <button class="btn-sec" id="btnSuperFixNazioni" style="margin-left:8px">🔧 Fix nomi nazioni</button>
+        <button class="btn-primary" id="btnSuperCaricaGiocatori" disabled>${t("super.upload_db")}</button>
+        <button class="btn-sec" id="btnSuperSvuotaGiocatori" style="margin-left:8px;color:var(--red);border-color:var(--red)">${t("super.clear_db")}</button>
+        <button class="btn-sec" id="btnSuperFixNazioni" style="margin-left:8px">${t("super.fix_nazioni")}</button>
         <p class="parse-result" id="superGiocatoriResult" style="margin-top:10px"></p>
         <div id="superGiocatoriPreview" style="margin-top:12px"></div>
       </div>
       <div class="admin-card" style="grid-column:1/-1">
-        <h3>🔴 Partite Live – Voti Sofascore</h3>
-        <p class="hint">Il poller aggiorna i voti automaticamente ogni 5 minuti durante le partite. Qui puoi vedere lo stato e forzare un aggiornamento manuale per singola partita.</p>
+        <h3>${t("super.live_title")}</h3>
+        <p class="hint">${t("super.live_desc")}</p>
         <div class="field-group" style="margin-bottom:12px">
-          <label>Giornata</label>
+          <label>${t("voti.giornata")}</label>
           <select id="superLiveGiornata">
-            <option value="1">Giornata 1</option><option value="2">Giornata 2</option>
-            <option value="3">Giornata 3</option><option value="4">Sedicesimi</option>
-            <option value="5">Ottavi</option><option value="6">Quarti</option>
-            <option value="7">Semifinali</option><option value="8">Finale</option>
+            <option value="1">${t("giornate.1")}</option><option value="2">${t("giornate.2")}</option>
+            <option value="3">${t("giornate.3")}</option><option value="4">${t("giornate.4")}</option>
+            <option value="5">${t("giornate.5")}</option><option value="6">${t("giornate.6")}</option>
+            <option value="7">${t("giornate.7")}</option><option value="8">${t("giornate.8")}</option>
           </select>
         </div>
         <div id="superMatchList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:8px"></div>
-        <p class="hint" id="superLiveEmpty" style="display:none">Nessuna partita configurata per questa giornata.</p>
+        <p class="hint" id="superLiveEmpty" style="display:none">${t("super.no_matches")}</p>
       </div>
       <div class="admin-card" style="grid-column:1/-1">
-        <h3>📋 Voti Squadre – Modifica Manuale</h3>
-        <p class="hint">Usa questa sezione per correggere voti o aggiungere bonus/malus. I voti con fonte Sofascore sono indicati con 🔴.</p>
+        <h3>${t("super.voti_title")}</h3>
+        <p class="hint">${t("super.voti_desc")}</p>
         <div class="voti-controls" style="margin-bottom:16px">
-          <div class="filter-item"><label>Squadra</label><select id="superSelectSquadra"></select></div>
-          <div class="filter-item"><label>Giornata</label>
+          <div class="filter-item"><label>${t("voti.squadra")}</label><select id="superSelectSquadra"></select></div>
+          <div class="filter-item"><label>${t("voti.giornata")}</label>
             <select id="superSelectGiornata">
-              <option value="1">G1</option><option value="2">G2</option><option value="3">G3</option>
-              <option value="4">Sedicesimi</option><option value="5">Ottavi</option>
-              <option value="6">Quarti</option><option value="7">Semi</option><option value="8">Finale</option>
+              <option value="1">${t("giornate.1")}</option><option value="2">${t("giornate.2")}</option><option value="3">${t("giornate.3")}</option>
+              <option value="4">${t("giornate.4")}</option><option value="5">${t("giornate.5")}</option>
+              <option value="6">${t("giornate.6")}</option><option value="7">${t("giornate.7")}</option><option value="8">${t("giornate.8")}</option>
             </select>
           </div>
-          <button class="btn-primary" id="superBtnSalvaVoti">💾 Salva</button>
+          <button class="btn-primary" id="superBtnSalvaVoti">${t("super.save")}</button>
         </div>
         <div id="superVotiTable" class="voti-table-wrap"></div>
       </div>
       <div class="admin-card" style="grid-column:1/-1">
-        <h3>🚫 Nazionali Eliminate</h3>
-        <p class="hint">Spunta le nazionali uscite dal torneo. I loro giocatori appariranno barrati nelle rose e non potranno ricevere nuovi voti.</p>
+        <h3>${t("super.elim_title")}</h3>
+        <p class="hint">${t("super.elim_desc")}</p>
         <div id="superEliminateGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:12px"></div>
-        <button class="btn-primary" id="btnSuperSalvaEliminate" style="margin-top:16px">💾 Salva Eliminazioni</button>
+        <button class="btn-primary" id="btnSuperSalvaEliminate" style="margin-top:16px">${t("super.save_elim")}</button>
       </div>
     </div>`;
 
   document.getElementById("superGiornata").value = globalState.giornataCorrente || "1";
   document.getElementById("btnSuperSalvaGiornata")?.addEventListener("click", () => {
     globalState.giornataCorrente = document.getElementById("superGiornata").value;
-    saveGlobalState(); toast("Giornata aggiornata!");
+    saveGlobalState(); toast(t("toast.giornata_updated"));
   });
   document.getElementById("btnSuperLogout")?.addEventListener("click", () => {
     superadminUnlocked = false; adminUnlocked = false;
     ["adminLockIcon","adminLockIconMobile"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent="🔒";});
-    navigate("home"); toast("Sessione superadmin terminata.");
+    navigate("home"); toast(t("toast.superadmin_session_ended"));
   });
   document.getElementById("btnDelVoti")?.addEventListener("click", () => {
-    if (!confirm("Eliminare TUTTI i voti?")) return;
-    globalState.voti = {}; saveGlobalState(); toast("Voti eliminati.");
+    if (!confirm(t("confirm.delete_all_voti"))) return;
+    globalState.voti = {}; saveGlobalState(); toast(t("toast.voti_cleared"));
   });
   document.getElementById("btnDelLeghe")?.addEventListener("click", async () => {
-    if (!confirm("Eliminare TUTTE le leghe?")) return;
+    if (!confirm(t("confirm.delete_all_leagues"))) return;
     if (!window._fbReady || !window._db) return;
     await window._set(window._ref(window._db, "leghe"), null);
     await window._set(window._ref(window._db, "indice"), null);
     Object.keys(localStorage).filter(k => k.startsWith("fm_lega_")).forEach(k => localStorage.removeItem(k));
     localStorage.removeItem("fm_lastLega"); localStorage.removeItem("fm_lastLegaMeta");
-    toast("Leghe eliminate."); renderSuperadminPage();
+    toast(t("toast.leagues_cleared")); renderSuperadminPage();
   });
   document.getElementById("btnDelAll")?.addEventListener("click", async () => {
-    if (!confirm("RESET TOTALE?")) return;
-    if (!confirm("Sicuro sicuro?")) return;
+    if (!confirm(t("confirm.total_reset"))) return;
+    if (!confirm(t("confirm.really_sure"))) return;
     await window._set(window._ref(window._db, "leghe"), null);
     await window._set(window._ref(window._db, "indice"), null);
     await window._set(window._ref(window._db, "global"), null);
@@ -3535,9 +3536,9 @@ function renderSuperadminPage() {
   });
 
   const sel = document.getElementById("superSelectSquadra");
-  let opts = '<option value="">– Seleziona –</option>';
+  let opts = `<option value="">${t("ui.select_dash")}</option>`;
   for (const [g, sq] of Object.entries(GIRONI)) {
-    opts += `<optgroup label="Girone ${g}">`;
+    opts += `<optgroup label="${t("ui.girone",{g})}">`;
     for (const n of sq) opts += `<option value="${n}">${n}</option>`;
     opts += '</optgroup>';
   }
@@ -3551,12 +3552,12 @@ function renderSuperadminPage() {
   if (elimGrid) {
     const eliminate = globalState.nazionaliEliminate || {};
     const ELIM_OPZIONI = [
-      { value: "",  label: "— Non eliminata —" },
-      { value: "3", label: "Gironi (out dopo G3)" },
-      { value: "4", label: "Sedicesimi (out dopo G4)" },
-      { value: "5", label: "Ottavi (out dopo G5)" },
-      { value: "6", label: "Quarti (out dopo G6)" },
-      { value: "7", label: "Semifinali (out dopo G7)" },
+      { value: "",  label: t("super.elim_opt_none") },
+      { value: "3", label: t("super.elim_opt_g3") },
+      { value: "4", label: t("super.elim_opt_g4") },
+      { value: "5", label: t("super.elim_opt_g5") },
+      { value: "6", label: t("super.elim_opt_g6") },
+      { value: "7", label: t("super.elim_opt_g7") },
     ];
     const optsHtml = ELIM_OPZIONI.map(o => `<option value="${o.value}">${o.label}</option>`).join("");
     let gridHtml = "";
@@ -3593,7 +3594,7 @@ function renderSuperadminPage() {
       });
       globalState.nazionaliEliminate = newElim;
       saveGlobalState();
-      toast(`✓ ${Object.keys(newElim).length} nazionali segnate come eliminate`);
+      toast(t("toast.nazionali_eliminate",{n:Object.keys(newElim).length}));
     });
   }
 
@@ -3620,7 +3621,7 @@ function renderSuperadminPage() {
       const btnCarica = document.getElementById("btnSuperCaricaGiocatori");
       if (!result) {
         resEl.style.color = "var(--red)";
-        resEl.textContent = "❌ Formato non riconosciuto. Serve header con 'nome', 'squadra', 'ruolo'.";
+        resEl.textContent = t("super.csv_format_error");
         previewEl.innerHTML = "";
         btnCarica.disabled = true;
         _giocatoriParsed = null;
@@ -3630,11 +3631,11 @@ function renderSuperadminPage() {
       const nSquadre = Object.keys(result.db).length;
       const nGioc = result.totale;
       resEl.style.color = "var(--green)";
-      resEl.textContent = `✓ ${nGioc} giocatori in ${nSquadre} squadre – pronti per il caricamento.`;
+      resEl.textContent = t("super.csv_ready",{n:nGioc,m:nSquadre});
       btnCarica.disabled = false;
       // Mostra anteprima
       previewEl.innerHTML = `<details style="margin-top:8px">
-        <summary style="cursor:pointer;font-size:13px;color:var(--text2)">Mostra anteprima (prime 5 squadre)</summary>
+        <summary style="cursor:pointer;font-size:13px;color:var(--text2)">${t("super.show_preview")}</summary>
         <div style="font-size:12px;margin-top:8px;max-height:260px;overflow:auto">
           ${Object.entries(result.db).slice(0,5).map(([sq,gioc]) =>
             `<strong>${sq}</strong>: ${gioc.map(g=>`${_escHtml(g.nome)} (${g.ruolo})`).join(', ')}`
@@ -3649,33 +3650,33 @@ function renderSuperadminPage() {
     if (!_giocatoriParsed) return;
     const resEl = document.getElementById("superGiocatoriResult");
     const btn = document.getElementById("btnSuperCaricaGiocatori");
-    btn.disabled = true; btn.textContent = "⏳ Caricamento...";
+    btn.disabled = true; btn.textContent = t("super.uploading");
     try {
       globalState.giocatoriSquadra = _giocatoriParsed;
       saveGlobalState();
       resEl.style.color = "var(--green)";
-      resEl.textContent = `✅ Database caricato! ${Object.values(_giocatoriParsed).flat().length} giocatori in ${Object.keys(_giocatoriParsed).length} squadre.`;
-      toast("Database giocatori aggiornato!");
-      btn.textContent = "⬆️ Carica nel Database";
+      resEl.textContent = t("super.db_loaded",{n:Object.values(_giocatoriParsed).flat().length,m:Object.keys(_giocatoriParsed).length});
+      toast(t("toast.db_updated"));
+      btn.textContent = t("super.upload_db");
     } catch(e) {
       resEl.style.color = "var(--red)";
-      resEl.textContent = "❌ Errore: " + e.message;
-      btn.disabled = false; btn.textContent = "⬆️ Carica nel Database";
+      resEl.textContent = t("super.error",{msg:e.message});
+      btn.disabled = false; btn.textContent = t("super.upload_db");
     }
   });
 
   document.getElementById("btnSuperSvuotaGiocatori")?.addEventListener("click", async () => {
-    if (!confirm("Svuotare il database dei giocatori? Questa azione è irreversibile.")) return;
+    if (!confirm(t("confirm.clear_db"))) return;
     globalState.giocatoriSquadra = {};
     saveGlobalState();
     const resEl = document.getElementById("superGiocatoriResult");
     resEl.style.color = "var(--orange)";
-    resEl.textContent = "Database giocatori svuotato.";
+    resEl.textContent = t("super.db_emptied");
     document.getElementById("superGiocatoriPreview").innerHTML = "";
-    document.getElementById("superGiocatoriFileName").textContent = "Nessun file selezionato";
+    document.getElementById("superGiocatoriFileName").textContent = t("super.no_file");
     document.getElementById("btnSuperCaricaGiocatori").disabled = true;
     _giocatoriParsed = null;
-    toast("Database giocatori svuotato.");
+    toast(t("toast.db_cleared"));
   });
 
   document.getElementById("btnSuperFixNazioni")?.addEventListener("click", async () => {
@@ -3684,15 +3685,15 @@ function renderSuperadminPage() {
     const aliasKeys = Object.keys(NAZIONE_ALIASES).filter(a => gs[a]);
     if (!aliasKeys.length) {
       resEl.style.color = "var(--text2)";
-      resEl.textContent = "✅ Nessun alias da correggere nel database.";
+      resEl.textContent = t("super.no_alias");
       return;
     }
     normalizeGiocatoriSquadra(gs);
     globalState.giocatoriSquadra = gs;
     saveGlobalState();
     resEl.style.color = "var(--green)";
-    resEl.textContent = "✅ Corretti: " + aliasKeys.join(", ") + " → nomi canonici.";
-    toast("Fix nomi nazioni completato!");
+    resEl.textContent = t("super.alias_fixed",{list:aliasKeys.join(", ")});
+    toast(t("toast.fix_nazioni_done"));
   });
 
   // Mostra stato attuale del database
@@ -3700,7 +3701,7 @@ function renderSuperadminPage() {
   if (nAttuale > 0) {
     const resEl = document.getElementById("superGiocatoriResult");
     resEl.style.color = "var(--text2)";
-    resEl.textContent = `Database attuale: ${nAttuale} giocatori in ${Object.keys(globalState.giocatoriSquadra).length} squadre.`;
+    resEl.textContent = t("super.db_current",{n:nAttuale,m:Object.keys(globalState.giocatoriSquadra).length});
   }
 }
 
@@ -3720,7 +3721,7 @@ function getMatchStatus(kickoffISO) {
 
 function formatKickoff(kickoffISO) {
   const d = new Date(kickoffISO);
-  return d.toLocaleString("it-IT", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) + " UTC";
+  return d.toLocaleString(currentLang === "en" ? "en-GB" : "it-IT", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit", timeZone:"UTC" }) + " UTC";
 }
 
 function renderSuperMatchList(gId) {
@@ -3754,13 +3755,13 @@ function renderSuperMatchList(gId) {
       <div class="match-live-ko">⏱ ${ko}</div>
       <div class="match-live-data">
         ${hasData
-          ? `<span style="color:var(--green);font-size:12px">✓ ${homeCount} voti ${m.home} · ${awayCount} voti ${m.away}</span>`
-          : `<span style="color:var(--text2);font-size:12px">Nessun voto ancora importato</span>`}
+          ? `<span style="color:var(--green);font-size:12px">${t("super.match_voti",{homeCount,home:m.home,awayCount,away:m.away})}</span>`
+          : `<span style="color:var(--text2);font-size:12px">${t("super.no_voti_imported")}</span>`}
       </div>
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
         <button class="btn-primary" style="font-size:12px;padding:5px 12px"
           data-import-eid="${m.eventId}" data-import-home="${m.home}" data-import-away="${m.away}" data-import-gid="${gId}">
-          ⬇️ Importa ora
+          ${t("super.import_now")}
         </button>
         <button class="btn-sec" style="font-size:12px;padding:5px 12px"
           data-view-naz="${m.home}" data-view-gid="${gId}">
@@ -3803,7 +3804,7 @@ function renderSuperMatchList(gId) {
 async function importFromSofascore(eventId, home, away, gId, btnEl) {
   const origText = btnEl.textContent;
   btnEl.disabled = true;
-  btnEl.textContent = "⏳ Importo...";
+  btnEl.textContent = t("super.importing");
 
   try {
     const res = await fetch(`.netlify/functions/sofascore-proxy?eventId=${eventId}&home=${encodeURIComponent(home)}&away=${encodeURIComponent(away)}`);
@@ -3845,11 +3846,11 @@ async function importFromSofascore(eventId, home, away, gId, btnEl) {
       }
     }
     saveGlobalState();
-    toast(`✓ Importati: ${countHome} voti ${home} · ${countAway} voti ${away}`);
+    toast(t("toast.import_done",{countHome,home,countAway,away}));
     renderSuperMatchList(gId);
 
   } catch(err) {
-    toast(`❌ Errore import: ${err.message}`, true);
+    toast(t("toast.import_error",{msg:err.message}), true);
   } finally {
     btnEl.disabled = false;
     btnEl.textContent = origText;
@@ -3860,9 +3861,9 @@ function renderSuperVotiTable() {
   const naz = document.getElementById("superSelectSquadra")?.value;
   const gId = document.getElementById("superSelectGiornata")?.value;
   const wrap = document.getElementById("superVotiTable"); if (!wrap) return;
-  if (!naz) { wrap.innerHTML = '<div class="empty-state"><p>Seleziona una squadra.</p></div>'; return; }
+  if (!naz) { wrap.innerHTML = `<div class="empty-state"><p>${t("ui.select_team_dot")}</p></div>`; return; }
   if (isNazioneEliminata(naz, gId)) {
-    wrap.insertAdjacentHTML("beforebegin", `<div id="superElimBanner" style="background:rgba(239,68,68,.12);border:1px solid #ef4444;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#fca5a5">🚫 <strong>${naz}</strong> è eliminata — i voti sono bloccati per gli admin lega. Qui puoi comunque fare correzioni.</div>`);
+    wrap.insertAdjacentHTML("beforebegin", `<div id="superElimBanner" style="background:rgba(239,68,68,.12);border:1px solid #ef4444;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#fca5a5">${t("super.elim_banner",{naz:`<strong>${naz}</strong>`})}</div>`);
   } else {
     document.getElementById("superElimBanner")?.remove();
   }
@@ -3872,7 +3873,7 @@ function renderSuperVotiTable() {
     const ord = ["P","D","C","A"]; return ord.indexOf(a.ruolo) - ord.indexOf(b.ruolo) || a.nome.localeCompare(b.nome);
   });
   const savedVoti = (globalState.voti[naz] || {})[gId] || {};
-  if (!giocatori.length) { wrap.innerHTML = '<div style="padding:20px;color:var(--text2);text-align:center">Nessun giocatore. Le rose devono essere caricate nelle leghe.</div>'; return; }
+  if (!giocatori.length) { wrap.innerHTML = `<div style="padding:20px;color:var(--text2);text-align:center">${t("super.no_players_leagues")}</div>`; return; }
   function ensurePath(nome) {
     if (!globalState.voti[naz]) globalState.voti[naz] = {};
     if (!globalState.voti[naz][gId]) globalState.voti[naz][gId] = {};
@@ -3891,9 +3892,9 @@ function renderSuperVotiTable() {
       if (f.multi) { const cnt = val || 0; return `<span class="flag-multi-wrap ${f.cls}${cnt > 0 ? " active" : ""}" data-flag="${f.key}" data-nome="${safeKey(g.nome)}"><button class="flag-multi-dec" data-flag="${f.key}" data-nome="${safeKey(g.nome)}" ${cnt === 0 ? "disabled" : ""}>−</button><span class="flag-multi-label">${f.label.split(" ")[0]} <span class="flag-multi-count">${cnt}</span></span><button class="flag-multi-inc" data-flag="${f.key}" data-nome="${safeKey(g.nome)}">+</button></span>`; }
       return `<button class="flag-btn ${f.cls}${val ? " active" : ""}" data-flag="${f.key}" data-multi="false" data-nome="${safeKey(g.nome)}">${f.label}</button>`;
     }).join("");
-    return `<tr data-nome="${safeKey(g.nome)}" data-ruolo="${g.ruolo}"><td><span class="ruolo-badge ruolo-${g.ruolo}">${g.ruolo}</span></td><td style="font-weight:600">${fromSofa ? '<span title="Voto Sofascore" style="font-size:10px;margin-right:4px">🔴</span>' : ""}${_escHtml(g.nome)}</td><td class="center"><input type="number" class="inp-v" data-nome="${safeKey(g.nome)}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV ? "disabled style='opacity:.4'" : ""}><button class="sv-btn${isSV ? " active" : ""}" data-nome="${safeKey(g.nome)}">SV</button></td><td><div class="flags-wrap">${fh}</div></td><td class="center"><span class="totale-voto-cell${tot < 0 ? " totale-voto-neg" : ""}" id="svtot_${safeId(g.nome)}">${isSV ? "SV" : v !== "" ? tot.toFixed(1) : "–"}</span></td><td class="center"><button class="btn-icon" data-svdel="${safeKey(g.nome)}" style="color:var(--orange)">✕</button></td></tr>`;
+    return `<tr data-nome="${safeKey(g.nome)}" data-ruolo="${g.ruolo}"><td><span class="ruolo-badge ruolo-${g.ruolo}">${g.ruolo}</span></td><td style="font-weight:600">${fromSofa ? `<span title="${t("super.sofa_voto_title")}" style="font-size:10px;margin-right:4px">🔴</span>` : ""}${_escHtml(g.nome)}</td><td class="center"><input type="number" class="inp-v" data-nome="${safeKey(g.nome)}" value="${v}" step="0.5" min="0" max="10" placeholder="–" ${isSV ? "disabled style='opacity:.4'" : ""}><button class="sv-btn${isSV ? " active" : ""}" data-nome="${safeKey(g.nome)}">SV</button></td><td><div class="flags-wrap">${fh}</div></td><td class="center"><span class="totale-voto-cell${tot < 0 ? " totale-voto-neg" : ""}" id="svtot_${safeId(g.nome)}">${isSV ? "SV" : v !== "" ? tot.toFixed(1) : "–"}</span></td><td class="center"><button class="btn-icon" data-svdel="${safeKey(g.nome)}" style="color:var(--orange)">✕</button></td></tr>`;
   }).join("");
-  wrap.innerHTML = `<table class="voti-table"><thead><tr><th>R.</th><th>Giocatore</th><th class="center">Voto</th><th>Bonus/Malus</th><th class="center">Tot</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  wrap.innerHTML = `<table class="voti-table"><thead><tr><th>${t("ui.col_r")}</th><th>${t("ui.col_giocatore")}</th><th class="center">${t("ui.col_voto")}</th><th>${t("ui.col_bonus_malus")}</th><th class="center">${t("super.col_tot")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
   function updTot(row) {
     const nome = row.dataset.nome, ruolo = row.dataset.ruolo;
     const inp = row.querySelector(".inp-v"), svBtn = row.querySelector(".sv-btn");
@@ -3935,16 +3936,16 @@ function renderSuperVotiTable() {
     updTot(this.closest("tr"));
   }));
   wrap.querySelectorAll("[data-svdel]").forEach(btn => btn.addEventListener("click", function() {
-    if (!confirm(`Eliminare voto di ${this.dataset.svdel}?`)) return;
+    if (!confirm(t("confirm.delete_voto_of",{nome:this.dataset.svdel}))) return;
     if (globalState.voti[naz]?.[gId]?.[this.dataset.svdel]) delete globalState.voti[naz][gId][this.dataset.svdel];
-    saveGlobalState(); renderSuperVotiTable(); toast(`Voto eliminato.`);
+    saveGlobalState(); renderSuperVotiTable(); toast(t("toast.voto_deleted_simple"));
   }));
 }
 
 function saveSuperVoti() {
   const naz = document.getElementById("superSelectSquadra")?.value;
   const gId = document.getElementById("superSelectGiornata")?.value;
-  if (!naz) { toast("Seleziona una squadra!", true); return; }
+  if (!naz) { toast(t("toast.select_team"), true); return; }
   if (!globalState.voti[naz]) globalState.voti[naz] = {};
   if (!globalState.voti[naz][gId]) globalState.voti[naz][gId] = {};
   document.querySelectorAll("#superVotiTable tbody tr[data-nome]").forEach(row => {
@@ -3954,7 +3955,7 @@ function saveSuperVoti() {
     if (isSV) globalState.voti[naz][gId][nome] = { sv: true, flags: cur.flags || {} };
     else if (!isNaN(v)) globalState.voti[naz][gId][nome] = { v, sv: false, flags: cur.flags || {} };
   });
-  saveGlobalState(); toast(`✓ Voti salvati – ${naz}, ${GIORNATE[gId]}`);
+  saveGlobalState(); toast(t("toast.voti_saved",{naz,g:GIORNATE[gId]}));
 }
 
 // ════════════════════════════════════════════════════════════
@@ -3982,19 +3983,19 @@ const LEGA_BLACKLIST = [
 ];
 
 function validaNomeLega(nome) {
-  if (!nome || nome.trim().length === 0) return "Inserisci il nome della lega!";
+  if (!nome || nome.trim().length === 0) return t("auth.lega_name_required");
   const n = nome.trim();
-  if (n.length < 3) return "Il nome deve avere almeno 3 caratteri.";
-  if (n.length > 40) return "Il nome non può superare 40 caratteri.";
+  if (n.length < 3) return t("auth.lega_name_min");
+  if (n.length > 40) return t("auth.lega_name_max");
   // Solo lettere (incluse accentate), numeri, spazi e pochi caratteri speciali
   if (!/^[a-zA-ZàáâãäåæçèéêëìíîïðñòóôõöøùúûüýÿÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝ0-9 _\-\.!']+$/.test(n)) {
-    return "Il nome contiene caratteri non ammessi. Usa solo lettere, numeri e _ - . ! '";
+    return t("auth.lega_name_chars");
   }
   // Blacklist parole vietate
   const lower = n.toLowerCase().replace(/[^a-z0-9 ]/g, '');
   for (const parola of LEGA_BLACKLIST) {
     if (lower.includes(parola.replace(/[^a-z0-9]/g, ''))) {
-      return "Il nome contiene parole non consentite. Scegli un nome diverso.";
+      return t("auth.lega_name_blacklist");
     }
   }
   return null; // OK
@@ -4025,9 +4026,9 @@ async function _resolveCodice(codice){
 // Entra in una lega dato l'id: valida via meta (pubblico), poi entraInLega (che crea la membership).
 async function joinLegaById(id, closeFn){
   if(!id) return;
-  if(!currentUser){ toast("Accedi per entrare in una lega.", true); return; }
+  if(!currentUser){ toast(t("toast.login_to_join"), true); return; }
   const meta = await _fetchLegaMeta(id);
-  if(!meta){ toast("Lega non trovata!", true); return; }
+  if(!meta){ toast(t("toast.league_not_found"), true); return; }
   if(typeof closeFn==="function") closeFn();
   await entraInLega(id, meta);
 }
@@ -4048,7 +4049,7 @@ async function _aliveUserLeghe(obj){
 async function creaLega(nome, pubblica, codice) {
   const erroreNome = validaNomeLega(nome);
   if (erroreNome) { toast(erroreNome, true); return null; }
-  if (!window._fbReady || !window._db) { toast("Firebase non connesso!", true); return null; }
+  if (!window._fbReady || !window._db) { toast(t("toast.firebase_not_connected"), true); return null; }
   const legaId = generateLegaId();
   const uid = currentUser?.uid || null;
   const meta = { nome, pubblica, createdAt: Date.now(), adminUid: uid,
@@ -4063,7 +4064,7 @@ async function creaLega(nome, pubblica, codice) {
     });
     if (uid) await addLegaToUser(uid, legaId, nome);
     return { legaId, meta };
-  } catch(e) { toast("Errore: " + e.message, true); return null; }
+  } catch(e) { toast(t("toast.error_generic",{msg:e.message}), true); return null; }
 }
 
 function isCreatoreCorrente() {
@@ -4141,7 +4142,7 @@ function showLobby() {
 
 function renderLobby() {
   const wrap = document.getElementById("lobbyWrap"); if (!wrap) return;
-  wrap.innerHTML = '<div class="lobby-loading">⏳ Caricamento...</div>';
+  wrap.innerHTML = `<div class="lobby-loading">${t("lobby.loading")}</div>`;
 
   function buildLobby(leghe) {
     const user = currentUser;
@@ -4154,7 +4155,7 @@ function renderLobby() {
       html += `<div class="lobby-section lobby-user-section">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
           <span>👤 <strong>${_escHtml(user.displayName || user.email)}</strong></span>
-          <button class="btn-sec" id="btnSignOut" style="font-size:12px;padding:5px 12px">Esci dall'account</button>
+          <button class="btn-sec" id="btnSignOut" style="font-size:12px;padding:5px 12px">${t("lobby.signout_account")}</button>
         </div>
       </div>`;
 
@@ -4162,13 +4163,13 @@ function renderLobby() {
       const userLegheIds = Object.keys(currentUser._leghe || {});
       const userLeghe = Object.entries(leghe).filter(([id]) => userLegheIds.includes(id));
       if (userLeghe.length) {
-        html += `<div class="lobby-section"><h3>🏆 Le tue Leghe</h3><div class="leghe-grid">`;
+        html += `<div class="lobby-section"><h3>${t("sidebar.my_leagues")}</h3><div class="leghe-grid">`;
         html += userLeghe.map(([id, l]) => `
           <div class="lega-card">
             <div class="lega-card-name">${_escHtml(l.nome || id)}</div>
-            <div class="lega-card-badge">${l.pubblica ? "🌍 Pubblica" : "🔒 Privata"}</div>
-            ${l.adminUid === user.uid ? '<div style="font-size:10px;color:var(--accent);font-weight:700">👑 Admin</div>' : ''}
-            <button class="btn-primary lega-join-btn" data-id="${id}">Entra →</button>
+            <div class="lega-card-badge">${l.pubblica ? t("lobby.public") : t("lobby.private")}</div>
+            ${l.adminUid === user.uid ? `<div style="font-size:10px;color:var(--accent);font-weight:700">${t("lobby.admin_badge")}</div>` : ''}
+            <button class="btn-primary lega-join-btn" data-id="${id}">${t("lobby.enter")}</button>
           </div>`).join('');
         html += '</div></div>';
       }
@@ -4176,20 +4177,20 @@ function renderLobby() {
       // Auth forms — shown when not logged in
       html += `<div class="lobby-section lobby-auth-section">
         <div class="auth-tabs">
-          <button class="auth-tab active" data-tab="login">Accedi</button>
-          <button class="auth-tab" data-tab="register">Registrati</button>
+          <button class="auth-tab active" data-tab="login">${t("sidebar.tab_login")}</button>
+          <button class="auth-tab" data-tab="register">${t("sidebar.tab_register")}</button>
         </div>
         <div id="authTabLogin" class="auth-form">
-          <div class="field-group"><label>Email</label><input type="email" id="loginEmail" placeholder="tua@email.com" autocomplete="email"></div>
-          <div class="field-group"><label>Password</label><input type="password" id="loginPwd" placeholder="Password" autocomplete="current-password"></div>
-          <button class="btn-primary" id="btnLogin" style="width:100%">Accedi</button>
+          <div class="field-group"><label>${t("ui.email_label")}</label><input type="email" id="loginEmail" placeholder="${t("ui.email_ph")}" autocomplete="email"></div>
+          <div class="field-group"><label>${t("ui.password_label")}</label><input type="password" id="loginPwd" placeholder="${t("ui.password_ph")}" autocomplete="current-password"></div>
+          <button class="btn-primary" id="btnLogin" style="width:100%">${t("sidebar.btn_login")}</button>
           <p class="pwd-error" id="loginError"></p>
         </div>
         <div id="authTabRegister" class="auth-form" style="display:none">
-          <div class="field-group"><label>Nome e Cognome</label><input type="text" id="regNome" placeholder="Es. Mario Rossi" autocomplete="name"></div>
-          <div class="field-group"><label>Email</label><input type="email" id="regEmail" placeholder="tua@email.com" autocomplete="email"></div>
-          <div class="field-group"><label>Password</label><input type="password" id="regPwd" placeholder="Min 6 caratteri" autocomplete="new-password"></div>
-          <button class="btn-primary" id="btnRegister" style="width:100%">Crea account</button>
+          <div class="field-group"><label>${t("ui.fullname_label")}</label><input type="text" id="regNome" placeholder="${t("ui.fullname_ph")}" autocomplete="name"></div>
+          <div class="field-group"><label>${t("ui.email_label")}</label><input type="email" id="regEmail" placeholder="${t("ui.email_ph")}" autocomplete="email"></div>
+          <div class="field-group"><label>${t("ui.password_label")}</label><input type="password" id="regPwd" placeholder="${t("ui.min6_ph")}" autocomplete="new-password"></div>
+          <button class="btn-primary" id="btnRegister" style="width:100%">${t("auth.create_account")}</button>
           <p class="pwd-error" id="regError"></p>
         </div>
       </div>`;
@@ -4197,11 +4198,11 @@ function renderLobby() {
 
     // ── Superadmin access ──
     html += `<div class="lobby-section lobby-super-section">
-      <button class="btn-sec lobby-super-btn" id="btnSuperToggle">⚡ Accesso Superadmin</button>
+      <button class="btn-sec lobby-super-btn" id="btnSuperToggle">${t("lobby.super_access")}</button>
       <div id="superLoginForm" style="display:none;margin-top:12px">
         <div class="lobby-form">
-          <input type="password" id="superPwdInput" placeholder="Password superadmin..." style="flex:1">
-          <button class="btn-primary" id="btnSuperSubmit">Accedi</button>
+          <input type="password" id="superPwdInput" placeholder="${t("modal.superadmin_placeholder")}" style="flex:1">
+          <button class="btn-primary" id="btnSuperSubmit">${t("modal.superadmin_btn")}</button>
         </div>
         <p class="pwd-error" id="superPwdError"></p>
       </div>
@@ -4210,40 +4211,40 @@ function renderLobby() {
     // ── Public leagues, join private, create — only when logged in ──
     if (user) {
       if (pubbliche.length) {
-        html += `<div class="lobby-section"><h3>🌍 Leghe Pubbliche</h3><div class="leghe-grid">`;
+        html += `<div class="lobby-section"><h3>${t("lobby.public_leagues")}</h3><div class="leghe-grid">`;
         html += pubbliche.map(([id, l]) => `
           <div class="lega-card">
             <div class="lega-card-name">${_escHtml(l.nome || id)}</div>
-            <div class="lega-card-badge">🌍 Pubblica</div>
-            <button class="btn-primary lega-join-btn" data-id="${id}">Entra →</button>
+            <div class="lega-card-badge">${t("lobby.public")}</div>
+            <button class="btn-primary lega-join-btn" data-id="${id}">${t("lobby.enter")}</button>
           </div>`).join('');
         html += '</div></div>';
       }
 
       html += `<div class="lobby-section">
-        <h3>🔒 Entra in una Lega Privata</h3>
+        <h3>${t("lobby.join_private")}</h3>
         <div class="lobby-form">
-          <input type="text" id="legaCodiceInput" placeholder="Codice lega (es. ABC123)" maxlength="10" style="text-transform:uppercase;flex:1">
-          <button class="btn-primary" id="btnEntraPrivata">Entra →</button>
+          <input type="text" id="legaCodiceInput" placeholder="${t("lobby.code_ph2")}" maxlength="10" style="text-transform:uppercase;flex:1">
+          <button class="btn-primary" id="btnEntraPrivata">${t("lobby.enter")}</button>
         </div>
         <p class="pwd-error" id="legaCodiceError"></p>
       </div>`;
 
       html += `<div class="lobby-section">
-        <h3>➕ Crea una Nuova Lega</h3>
+        <h3>${t("lobby.create_new")}</h3>
         <div class="lobby-form-grid">
-          <div class="field-group"><label>Nome lega</label><input type="text" id="newLegaNome" placeholder="Es. Lega degli Amici"></div>
-          <div class="field-group"><label>Tipo</label>
-            <select id="newLegaTipo"><option value="pubblica">🌍 Pubblica</option><option value="privata">🔒 Privata</option></select>
+          <div class="field-group"><label>${t("lobby.lega_name_label")}</label><input type="text" id="newLegaNome" placeholder="${t("lobby.lega_name_ph")}"></div>
+          <div class="field-group"><label>${t("lobby.type_label")}</label>
+            <select id="newLegaTipo"><option value="pubblica">${t("lobby.public")}</option><option value="privata">${t("lobby.private")}</option></select>
           </div>
-          <div class="field-group" id="codiceGroup" style="display:none"><label>Codice accesso</label><input type="text" id="newLegaCodice" placeholder="Es. AMICI1" maxlength="10"></div>
+          <div class="field-group" id="codiceGroup" style="display:none"><label>${t("lobby.access_code_label")}</label><input type="text" id="newLegaCodice" placeholder="${t("lobby.access_code_ph")}" maxlength="10"></div>
         </div>
-        <button class="btn-primary" id="btnCreaLega" style="margin-top:14px">🏆 Crea Lega</button>
+        <button class="btn-primary" id="btnCreaLega" style="margin-top:14px">${t("lobby.create_btn")}</button>
         <p class="parse-result" id="creaLegaResult"></p>
       </div>`;
     } else {
       html += `<div class="lobby-section" style="text-align:center;color:var(--text2)">
-        <p style="font-size:14px">👆 Accedi o registrati per creare e unirti alle leghe.</p>
+        <p style="font-size:14px">${t("lobby.login_prompt")}</p>
       </div>`;
     }
 
@@ -4263,10 +4264,10 @@ function renderLobby() {
       const email = document.getElementById("loginEmail").value.trim();
       const pwd = document.getElementById("loginPwd").value;
       const err = document.getElementById("loginError");
-      if (!email || !pwd) { err.textContent = "Compila tutti i campi!"; return; }
+      if (!email || !pwd) { err.textContent = t("ui.fill_all_fields"); return; }
       document.getElementById("btnLogin").textContent = "⏳...";
       const res = await signIn(email, pwd);
-      document.getElementById("btnLogin").textContent = "Accedi";
+      document.getElementById("btnLogin").textContent = t("sidebar.btn_login");
       if (res.error) { err.textContent = res.error; return; }
       // onAuthStateChanged gestisce render lobby ed eventuale ingresso ultima lega
     });
@@ -4277,10 +4278,10 @@ function renderLobby() {
       const email = document.getElementById("regEmail").value.trim();
       const pwd = document.getElementById("regPwd").value;
       const err = document.getElementById("regError");
-      if (!nome || !email || !pwd) { err.textContent = "Compila tutti i campi!"; return; }
+      if (!nome || !email || !pwd) { err.textContent = t("ui.fill_all_fields"); return; }
       document.getElementById("btnRegister").textContent = "⏳...";
       const res = await signUp(email, pwd, nome);
-      document.getElementById("btnRegister").textContent = "Crea account";
+      document.getElementById("btnRegister").textContent = t("auth.create_account");
       if (res.error) { err.textContent = res.error; }
     });
 
@@ -4306,7 +4307,7 @@ function renderLobby() {
         if(lobby){lobby.classList.remove("active");lobby.style.display="none";}
         // Navigate to superadmin
         navigate("superadmin");
-      } else { document.getElementById("superPwdError").textContent = hash === SUPERADMIN_PWD_HASH ? "Accedi con l'account amministratore." : "❌ Password errata"; }
+      } else { document.getElementById("superPwdError").textContent = hash === SUPERADMIN_PWD_HASH ? t("lobby.super_use_admin") : t("ui.wrong_password"); }
     });
     document.getElementById("superPwdInput")?.addEventListener("keydown", e => {
       if (e.key === "Enter") document.getElementById("btnSuperSubmit")?.click();
@@ -4324,11 +4325,11 @@ function renderLobby() {
     document.getElementById("btnEntraPrivata")?.addEventListener("click", () => {
       const codice = document.getElementById("legaCodiceInput").value.trim().toUpperCase();
       const errEl = document.getElementById("legaCodiceError");
-      if (!codice) { errEl.textContent = "Inserisci un codice!"; return; }
-      errEl.textContent = "⏳ Ricerca...";
+      if (!codice) { errEl.textContent = t("lobby.enter_code"); return; }
+      errEl.textContent = t("lobby.searching");
       _resolveCodice(codice).then(id => {
         if (id) joinLegaById(id);
-        else errEl.textContent = "❌ Codice non trovato.";
+        else errEl.textContent = t("lobby.code_not_found");
       });
     });
     document.getElementById("legaCodiceInput")?.addEventListener("keydown", e => {
@@ -4347,17 +4348,17 @@ function renderLobby() {
       const errNome = validaNomeLega(nome);
       if (errNome) { res.style.color = "var(--red)"; res.textContent = errNome; return; }
       const btn = document.getElementById("btnCreaLega");
-      btn.disabled = true; btn.textContent = "⏳ Creazione...";
+      btn.disabled = true; btn.textContent = t("lobby.creating");
       const result = await creaLega(nome, tipo === "pubblica", codice);
-      btn.disabled = false; btn.textContent = "🏆 Crea Lega";
+      btn.disabled = false; btn.textContent = t("lobby.create_btn");
       if (result) {
         const { legaId, meta } = result;
         const link = `${location.origin}${location.pathname}?lega=${legaId}`;
         res.style.color = "var(--green)";
-        res.innerHTML = `✓ Creata! Codice: <strong>${legaId}</strong><br>
+        res.innerHTML = `${t("lobby.created_code")} <strong>${legaId}</strong><br>
           <small><a href="${link}" style="color:var(--accent)">${link}</a>
           <button class="btn-sec" style="font-size:10px;padding:2px 7px;margin-left:6px"
-            onclick="navigator.clipboard.writeText('${link}').then(()=>toast('Copiato!'))">📋</button></small>`;
+            onclick="navigator.clipboard.writeText('${link}').then(()=>toast(t('toast.copied')))">📋</button></small>`;
         setTimeout(() => entraInLega(legaId, meta), 1500);
       }
     });
@@ -4425,7 +4426,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("hamburger").style.display = "flex";
       navigate("superadmin");
     } else {
-      document.getElementById("superModalErr").textContent = hash === SUPERADMIN_PWD_HASH ? "Accedi con l'account amministratore." : "❌ Password errata";
+      document.getElementById("superModalErr").textContent = hash === SUPERADMIN_PWD_HASH ? t("lobby.super_use_admin") : t("ui.wrong_password");
     }
   });
   document.getElementById("superModalPwd")?.addEventListener("keydown", e => {
@@ -4528,7 +4529,7 @@ function renderGiocatoriPage() {
   if (isEmpty) {
     document.getElementById("giocatoriTabellone").innerHTML =
       `<div class="gioc-empty"><span class="material-symbols-outlined" style="font-size:48px;color:var(--text2)">sports_soccer</span>
-       <p>Nessun giocatore nel database.<br><span style="font-size:13px;color:var(--text2)">Il superadmin deve caricare il CSV dei giocatori.</span></p></div>`;
+       <p>${t("ui.gioc_empty_db")}<br><span style="font-size:13px;color:var(--text2)">${t("ui.gioc_empty_db_sub")}</span></p></div>`;
     document.getElementById("giocatoriCount").textContent = "";
     return;
   }
@@ -4588,8 +4589,8 @@ function _renderGiocTabellone() {
 
     html += `<div class="gioc-girone-section">
       <div class="gioc-girone-header">
-        <span class="gioc-girone-label">Girone ${girone}</span>
-        <span class="gioc-girone-count">${gironeCount} giocator${gironeCount===1?"e":"i"}</span>
+        <span class="gioc-girone-label">${t("ui.girone",{g:girone})}</span>
+        <span class="gioc-girone-count">${gironeCount} ${gironeCount===1?t("ui.player_one"):t("ui.player_many")}</span>
       </div>
       <div class="gioc-squadre-grid">${gironeHtml}</div>
     </div>`;
@@ -4628,21 +4629,21 @@ function _renderGiocTabellone() {
     totalCount += extraCount;
     html += `<div class="gioc-girone-section">
       <div class="gioc-girone-header">
-        <span class="gioc-girone-label">Altre Squadre</span>
-        <span class="gioc-girone-count">${extraCount} giocator${extraCount===1?"e":"i"}</span>
+        <span class="gioc-girone-label">${t("ui.gioc_other_teams")}</span>
+        <span class="gioc-girone-count">${extraCount} ${extraCount===1?t("ui.player_one"):t("ui.player_many")}</span>
       </div>
       <div class="gioc-squadre-grid">${extraHtml}</div>
     </div>`;
   }
 
   if (!html) {
-    wrap.innerHTML = `<div class="gioc-empty"><span class="material-symbols-outlined" style="font-size:40px;color:var(--text2)">search_off</span><p>Nessun risultato trovato.</p></div>`;
+    wrap.innerHTML = `<div class="gioc-empty"><span class="material-symbols-outlined" style="font-size:40px;color:var(--text2)">search_off</span><p>${t("ui.gioc_no_results")}</p></div>`;
   } else {
     wrap.innerHTML = html;
   }
 
   const countEl = document.getElementById("giocatoriCount");
-  if (countEl) countEl.textContent = totalCount > 0 ? `${totalCount} giocator${totalCount===1?"e":"i"}` : "";
+  if (countEl) countEl.textContent = totalCount > 0 ? `${totalCount} ${totalCount===1?t("ui.player_one"):t("ui.player_many")}` : "";
 }
 
 
@@ -4677,7 +4678,7 @@ function renderSquadraPage() {
   if (!currentUser) {
     wrap.innerHTML = `<div class="gioc-empty">
       <span class="material-symbols-outlined" style="font-size:48px;color:var(--text2)">lock</span>
-      <p>Devi essere registrato e in una lega per costruire la tua squadra.</p>
+      <p>${t("squadra.need_login")}</p>
     </div>`;
     return;
   }
@@ -4686,8 +4687,8 @@ function renderSquadraPage() {
   if (Object.keys(db).length === 0) {
     wrap.innerHTML = `<div class="gioc-empty">
       <span class="material-symbols-outlined" style="font-size:48px;color:var(--text2)">sports_soccer</span>
-      <p>Il database giocatori non è ancora stato caricato.<br>
-      <span style="font-size:13px;color:var(--text2)">Attendi che il superadmin carichi il CSV dei giocatori.</span></p>
+      <p>${t("squadra.db_not_loaded")}<br>
+      <span style="font-size:13px;color:var(--text2)">${t("squadra.db_not_loaded_sub")}</span></p>
     </div>`;
     return;
   }
@@ -4719,8 +4720,8 @@ function renderSquadraPage() {
   wrap.innerHTML = `
     <div class="squadra-header-row">
       <div>
-        <h1 style="margin:0;font-size:22px"><span class="material-symbols-outlined header-icon">shield</span> La mia Squadra</h1>
-        <p class="subtitle" style="margin:4px 0 0">Scegli un giocatore per ogni squadra · 6P · 15D · 15C · 12A</p>
+        <h1 style="margin:0;font-size:22px"><span class="material-symbols-outlined header-icon">shield</span> ${t("nav.squadra")}</h1>
+        <p class="subtitle" style="margin:4px 0 0">${t("squadra.subtitle")}</p>
       </div>
       <div id="squadraTimerWrap" class="squadra-timer-wrap"></div>
     </div>
@@ -4730,8 +4731,8 @@ function renderSquadraPage() {
       <div class="squadra-save-row">
         ${deadline
           ? ``
-          : `<button class="btn-primary" id="btnSalvaSquadra" disabled>💾 Salva Squadra</button>
-             <button class="btn-sec" id="btnResetBozza">↺ Ripristina salvata</button>
+          : `<button class="btn-primary" id="btnSalvaSquadra" disabled>${t("squadra.save_btn")}</button>
+             <button class="btn-sec" id="btnResetBozza">${t("squadra.reset_btn")}</button>
              <span id="squadraPrivacySlot"></span>`
         }
       </div>
@@ -4750,7 +4751,7 @@ function renderSquadraPage() {
           </div>
           <div class="giocatori-search-wrap" style="margin-bottom:0">
             <span class="material-symbols-outlined" style="color:var(--text2);font-size:18px">search</span>
-            <input type="text" id="squadraSearchInput" placeholder="Cerca..." autocomplete="off" value="${_squadraSearch}">
+            <input type="text" id="squadraSearchInput" placeholder="${t("squadra.search_ph")}" autocomplete="off" value="${_squadraSearch}">
           </div>
         </div>
         <div id="squadraPickerList" class="squadra-picker-list"></div>
@@ -4768,8 +4769,8 @@ function renderSquadraPage() {
         <div id="squadraRosaList" class="squadra-rosa-list"></div>
         <div id="squadraCapSection" class="squadra-cap-section" style="display:none">
           <div class="squadra-cap-header">
-            <span>⭐ Capitano</span>
-            <span class="squadra-cap-hint">Solo P/D/C · bonus +2 se voto ≥ 7</span>
+            <span>${t("squadra.captain_label")}</span>
+            <span class="squadra-cap-hint">${t("squadra.captain_hint")}</span>
           </div>
           <div id="squadraCapList" class="squadra-cap-list"></div>
         </div>
@@ -4794,14 +4795,14 @@ function _renderRosaPrivacyToggle() {
   const hasRosa = mine?.rosa && Object.values(mine.rosa).some(a => Array.isArray(a) && a.length);
   if (!hasRosa) { el.innerHTML = ""; return; }
   const nascosta = !!mine.nascosta;
-  el.innerHTML = `<button class="btn-sec" id="btnToggleNascondi" style="font-size:13px" title="${nascosta ? 'La tua rosa è nascosta agli altri' : 'Nascondi la tua rosa agli altri fino al calcio d\'inizio'}">
-    ${nascosta ? "👁 Visibile" : "🙈 Nascondi"}
+  el.innerHTML = `<button class="btn-sec" id="btnToggleNascondi" style="font-size:13px" title="${nascosta ? t('squadra.hidden_title') : t('squadra.hide_title')}">
+    ${nascosta ? t("squadra.visible_btn") : t("squadra.hide_btn")}
   </button>`;
   document.getElementById("btnToggleNascondi")?.addEventListener("click", async () => {
     const btn = document.getElementById("btnToggleNascondi");
     if (btn) btn.disabled = true;
     const ok = await _saveMyPlayerRose({ nascosta: !nascosta });
-    if (ok) { toast(nascosta ? "✅ Rosa ora visibile agli altri" : "🔒 Rosa nascosta agli altri fino all'11 giugno"); }
+    if (ok) { toast(nascosta ? t("toast.rosa_visible") : t("toast.rosa_hidden")); }
     else if (btn) btn.disabled = false;
     _renderRosaPrivacyToggle();
   });
@@ -4826,7 +4827,7 @@ function renderSostSelfService() {
 
   const partId = _getMyPartId();
   if (!partId || !currentUser) {
-    wrap.innerHTML = `<p class="hint" style="margin-top:24px">Accedi per gestire le tue sostituzioni.</p>`;
+    wrap.innerHTML = `<p class="hint" style="margin-top:24px">${t("sost.login_manage")}</p>`;
     return;
   }
 
@@ -4847,7 +4848,7 @@ function renderSostSelfService() {
   // Rosa registrata (con sost applicate)
   const rosaHtml = effectiveRosa ? `<div class="my-rosa-section">
     <div class="my-rosa-header">
-      <span class="my-rosa-title">La mia rosa</span>
+      <span class="my-rosa-title">${t("sost.my_rosa")}</span>
       ${partNome ? `<span style="font-size:12px;color:var(--text2)">${_escHtml(partNome)}</span>` : ''}
     </div>
     ${['P','D','C','A'].map(r => {
@@ -4866,30 +4867,32 @@ function renderSostSelfService() {
 
   // Header stato
   let headerHtml = `<div class="sost-self-header">
-    <h3 class="sost-self-title">🔄 Le mie Sostituzioni</h3>
-    <span class="sost-self-counter">${sostTotali}/${MAX_SOST_TOTALI} usate · ${rimanenti} rimanenti</span>
+    <h3 class="sost-self-title">${t("sost.my_sost_title")}</h3>
+    <span class="sost-self-counter">${t("sost.counter_self",{used:sostTotali,max:MAX_SOST_TOTALI,rem:rimanenti})}</span>
   </div>`;
 
   // Stato finestra
   let finestraHtml = "";
   if (finestraId) {
     const f = FINESTRE_TIMING[finestraId];
+    const _loc = currentLang === "en" ? "en-GB" : "it-IT";
     const closeStr = f.close
-      ? new Date(f.close).toLocaleString("it-IT", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" })
+      ? new Date(f.close).toLocaleString(_loc, { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" })
       : "TBD";
     finestraHtml = `<div class="sost-finestra-badge open">
-      ✅ ${f.label} aperta · chiude il ${closeStr}
+      ${t("sost.window_open",{label:t("sost.finestra_label",{n:finestraId}),date:closeStr})}
     </div>`;
   } else {
     // Determina prossima finestra
     const now = Date.now();
+    const _loc = currentLang === "en" ? "en-GB" : "it-IT";
     const prossima = Object.entries(FINESTRE_TIMING).find(([, f]) => new Date(f.open).getTime() > now);
     if (prossima) {
       const [, fp] = prossima;
-      const openStr = new Date(fp.open).toLocaleString("it-IT", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
-      finestraHtml = `<div class="sost-finestra-badge closed">⏳ Finestra chiusa · prossima apertura il ${openStr}</div>`;
+      const openStr = new Date(fp.open).toLocaleString(_loc, { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
+      finestraHtml = `<div class="sost-finestra-badge closed">${t("sost.window_next",{date:openStr})}</div>`;
     } else {
-      finestraHtml = `<div class="sost-finestra-badge closed">⏹ Tutte le finestre di sostituzione sono terminate.</div>`;
+      finestraHtml = `<div class="sost-finestra-badge closed">${t("sost.windows_ended")}</div>`;
     }
   }
 
@@ -4902,18 +4905,18 @@ function renderSostSelfService() {
   for (const [fIdStr, sosts] of Object.entries(getSostEffective(partId))) {
     if (!sosts?.length) continue;
     const fId     = Number(fIdStr);
-    const label   = FINESTRE_TIMING[fId]?.label || `Finestra ${fId}`;
+    const label   = t("sost.finestra_label",{n:fId});
     const isAdmin = (Array.isArray(adminSost[fId]) && adminSost[fId].length > 0);
     const canEdit = !isAdmin && fId === finestraId;
     historyHtml += `<div class="sost-history-group">
-      <div class="sost-history-label">${label}${isAdmin ? ' <span class="sost-admin-badge">admin</span>' : ''}</div>
+      <div class="sost-history-label">${label}${isAdmin ? ` <span class="sost-admin-badge">${t("sost.admin_badge")}</span>` : ''}</div>
       ${sosts.map((s, idx) => {
         const isBeingEdited = editMode && _sostEditMode.finestraId === fId && _sostEditMode.idx === idx;
         return `<div class="sost-history-row${isBeingEdited ? ' sost-row-editing' : ''}">
           <span class="sost-out">${_ruoloIcon(s.ruolo)} ${_escHtml(s.outNome)} <span class="sost-naz">${s.outNazione}</span></span>
           <span class="sost-arrow">→</span>
           <span class="sost-in">${_ruoloIcon(s.ruolo)} ${_escHtml(s.inNome)} <span class="sost-naz">${s.inNazione}</span></span>
-          ${canEdit ? `<button class="sost-edit-btn" data-fid="${fId}" data-idx="${idx}" title="Modifica">✏️</button><button class="sost-delete-btn" data-fid="${fId}" data-idx="${idx}" title="Elimina">🗑️</button>` : ''}
+          ${canEdit ? `<button class="sost-edit-btn" data-fid="${fId}" data-idx="${idx}" title="${t("ui.edit")}">✏️</button><button class="sost-delete-btn" data-fid="${fId}" data-idx="${idx}" title="${t("common.delete")}">🗑️</button>` : ''}
         </div>`;
       }).join('')}
     </div>`;
@@ -4940,34 +4943,35 @@ function renderSostSelfService() {
       .map(([r]) => r);
 
     if (ruoliDisponibili.length === 0) {
-      formHtml = `<p class="hint">Hai già usato un cambio per ogni ruolo in questa finestra.</p>`;
+      formHtml = `<p class="hint">${t("sost.all_used_window")}</p>`;
     } else {
       const ruoloOpts = ruoliDisponibili.map(r =>
         `<option value="${r}">${_ruoloIcon(r)} ${_ruoloLabel(r)}</option>`
       ).join('');
+      const _finLabel = t("sost.finestra_label",{n:finestraId});
       const formTitle = editMode
-        ? `✏️ Modifica sostituzione (${FINESTRE_TIMING[finestraId].label})`
-        : `➕ Nuova sostituzione (${FINESTRE_TIMING[finestraId].label})`;
-      const btnLabel = editMode ? '💾 Aggiorna sostituzione' : '💾 Conferma sostituzione';
+        ? t("sost.edit_title",{label:_finLabel})
+        : t("sost.new_title",{label:_finLabel});
+      const btnLabel = editMode ? t("sost.update_btn") : t("sost.confirm_sost_btn");
 
       formHtml = `
         <div class="sost-form${editMode ? ' sost-form--edit' : ''}" id="sostSelfForm">
           <div class="sost-form-title">${formTitle}</div>
           <div class="sost-form-row">
-            <label>Ruolo</label>
+            <label>${t("sost.role")}</label>
             <select id="sostFormRuolo" class="sost-select">${ruoloOpts}</select>
           </div>
           <div class="sost-form-row">
-            <label>Esci</label>
-            <select id="sostFormOut" class="sost-select"><option value="">– seleziona –</option></select>
+            <label>${t("sost.out_simple")}</label>
+            <select id="sostFormOut" class="sost-select"><option value="">${t("ui.select_dash_lower")}</option></select>
           </div>
           <div class="sost-form-row">
-            <label>Entra</label>
-            <select id="sostFormIn" class="sost-select" disabled><option value="">– seleziona –</option></select>
+            <label>${t("sost.in_simple")}</label>
+            <select id="sostFormIn" class="sost-select" disabled><option value="">${t("ui.select_dash_lower")}</option></select>
           </div>
           <div class="sost-form-btns">
             <button class="btn-primary" id="btnSalvaSost" disabled>${btnLabel}</button>
-            ${editMode ? `<button class="sost-annulla-btn" id="btnAnnullaEditSost">✕ Annulla modifica</button>` : ''}
+            ${editMode ? `<button class="sost-annulla-btn" id="btnAnnullaEditSost">${t("sost.cancel_edit")}</button>` : ''}
           </div>
         </div>`;
     }
@@ -5004,7 +5008,7 @@ function renderSostSelfService() {
     btn.addEventListener("click", async () => {
       const fid = Number(btn.dataset.fid);
       const idx = Number(btn.dataset.idx);
-      if (!confirm("Eliminare questa sostituzione?")) return;
+      if (!confirm(t("confirm.delete_sost"))) return;
       _sostEditMode = null;
       await _deleteSostSelfService(uid, fid, idx);
     });
@@ -5037,7 +5041,7 @@ function _buildInOptions(ruolo, nazione, rosaBase) {
   const lista = candidati
     .filter(g => g.ruolo === ruolo && !inRosa.has(g.nome))
     .map(g => g.nome);
-  if (!lista.length) return `<option value="">Nessun giocatore disponibile</option>`;
+  if (!lista.length) return `<option value="">${t("sost.no_available")}</option>`;
   return lista.map(n => `<option value="${n}">${n}</option>`).join('');
 }
 
@@ -5052,8 +5056,8 @@ function _bindSostForm(partId, uid, finestraId, rosaBase) {
   const capitanoNome = part?.capitanoGiocatore || null;
 
   const aggiornaOut = () => {
-    selOut.innerHTML = `<option value="">– seleziona –</option>` + _buildOutOptions(selRuolo.value, rosaBase, capitanoNome);
-    selIn.innerHTML  = `<option value="">– seleziona –</option>`;
+    selOut.innerHTML = `<option value="">${t("ui.select_dash_lower")}</option>` + _buildOutOptions(selRuolo.value, rosaBase, capitanoNome);
+    selIn.innerHTML  = `<option value="">${t("ui.select_dash_lower")}</option>`;
     selIn.disabled   = true;
     btnSalva.disabled = true;
   };
@@ -5061,7 +5065,7 @@ function _bindSostForm(partId, uid, finestraId, rosaBase) {
   const aggiornaIn = () => {
     const [nome, nazione] = (selOut.value || "").split("|");
     if (!nome || !nazione) { selIn.disabled = true; btnSalva.disabled = true; return; }
-    selIn.innerHTML = `<option value="">– seleziona –</option>` + _buildInOptions(selRuolo.value, nazione, rosaBase);
+    selIn.innerHTML = `<option value="">${t("ui.select_dash_lower")}</option>` + _buildInOptions(selRuolo.value, nazione, rosaBase);
     selIn.disabled  = false;
     btnSalva.disabled = true;
   };
@@ -5088,15 +5092,15 @@ function _bindSostForm(partId, uid, finestraId, rosaBase) {
     const ruolo = selRuolo.value;
     const [outNome, outNazione] = (selOut.value || "").split("|");
     const inNome = selIn.value;
-    if (!ruolo || !outNome || !outNazione || !inNome) { toast("Compila tutti i campi!", true); return; }
-    if (capitanoNome && outNome === capitanoNome) { toast("Non puoi sostituire il capitano!", true); return; }
+    if (!ruolo || !outNome || !outNazione || !inNome) { toast(t("toast.fill_all_fields"), true); return; }
+    if (capitanoNome && outNome === capitanoNome) { toast(t("toast.cannot_sub_captain"), true); return; }
     await _saveSostSelfService(uid, finestraId, { outNome, outNazione, ruolo, inNome, inNazione: outNazione });
   });
 }
 
 async function _saveSostSelfService(uid, finestraId, nuovaSost) {
   if (!currentLegaId || !window._db || !window._set || !window._ref) {
-    toast("Errore connessione Firebase", true); return;
+    toast(t("toast.firebase_conn_error"), true); return;
   }
   const existing = (_playerSostState[uid]?.[finestraId]) || [];
   let updated;
@@ -5112,17 +5116,17 @@ async function _saveSostSelfService(uid, finestraId, nuovaSost) {
       window._ref(window._db, `leghe/${currentLegaId}/playerSostituzioni/${uid}/${finestraId}`),
       updated
     );
-    toast("✅ Sostituzione salvata!");
+    toast(t("toast.sost_saved"));
     // _playerSostState verrà aggiornato dal listener Firebase
   } catch(e) {
     console.error("_saveSostSelfService error:", e);
-    toast("Errore salvataggio: " + (e.message || e), true);
+    toast(t("toast.save_error",{msg:e.message || e}), true);
   }
 }
 
 async function _deleteSostSelfService(uid, finestraId, idx) {
   if (!currentLegaId || !window._db || !window._set || !window._ref) {
-    toast("Errore connessione Firebase", true); return;
+    toast(t("toast.firebase_conn_error"), true); return;
   }
   const existing = (_playerSostState[uid]?.[finestraId]) || [];
   const updated  = existing.filter((_, i) => i !== idx);
@@ -5131,10 +5135,10 @@ async function _deleteSostSelfService(uid, finestraId, idx) {
       window._ref(window._db, `leghe/${currentLegaId}/playerSostituzioni/${uid}/${finestraId}`),
       updated.length > 0 ? updated : null
     );
-    toast("✅ Sostituzione eliminata!");
+    toast(t("toast.sost_deleted_self"));
   } catch(e) {
     console.error("_deleteSostSelfService error:", e);
-    toast("Errore eliminazione: " + (e.message || e), true);
+    toast(t("toast.delete_error",{msg:e.message || e}), true);
   }
 }
 
@@ -5227,7 +5231,7 @@ function _renderSquadraPicker() {
   const pieno = cnt >= req;
 
   if (!filtered.length) {
-    listEl.innerHTML = `<div class="gioc-empty" style="padding:30px"><p>Nessun giocatore trovato.</p></div>`;
+    listEl.innerHTML = `<div class="gioc-empty" style="padding:30px"><p>${t("common.no_players")}</p></div>`;
     return;
   }
 
@@ -5240,10 +5244,10 @@ function _renderSquadraPicker() {
     if (nazBlocca) cls += ' blocked';
     if (disabled && !inRosa) cls += ' disabled';
 
-    const tooltip = inRosa ? 'Rimuovi dalla rosa'
-      : nazBlocca ? `Hai già un giocatore di ${g.nazione}`
-      : pieno     ? `Hai già ${req} ${_ruoloLabel(ruolo).toLowerCase()}i`
-      : 'Aggiungi alla rosa';
+    const tooltip = inRosa ? t("squadra.tt_remove")
+      : nazBlocca ? t("squadra.tt_already_nation",{naz:g.nazione})
+      : pieno     ? t("squadra.tt_full",{n:req,ruolo:t("roles."+ruolo+"s").toLowerCase()})
+      : t("squadra.tt_add");
 
     return `<div class="${cls}" title="${tooltip}"
       data-nome="${g.nome.replace(/"/g,'&quot;')}" data-naz="${g.nazione.replace(/"/g,'&quot;')}"
@@ -5265,7 +5269,7 @@ function _renderSquadraRosa() {
   const capAttuale = _squadraBozzaCap;
 
   if (!arr.length) {
-    listEl.innerHTML = `<div class="squadra-rosa-empty">Nessun ${_ruoloLabel(ruolo).toLowerCase()} selezionato</div>`;
+    listEl.innerHTML = `<div class="squadra-rosa-empty">${t("squadra.no_role_selected",{ruolo:_ruoloLabel(ruolo).toLowerCase()})}</div>`;
     return;
   }
 
@@ -5280,9 +5284,9 @@ function _renderSquadraRosa() {
       <span class="squadra-rosa-nome">${_escHtml(g.nome)}</span>
       ${canBeCap ? `<button class="squadra-rosa-cap${isCap ? ' active' : ''}"
         data-cnome="${nomeQ}" data-cnaz="${nazQ}" data-cruolo="${ruolo}"
-        title="${isCap ? 'Rimuovi capitano' : 'Imposta come capitano'}">⭐</button>` : ''}
+        title="${isCap ? t('squadra.tt_remove_cap') : t('squadra.tt_set_cap')}">⭐</button>` : ''}
       <button class="squadra-rosa-remove" data-nome="${nomeQ}"
-        data-naz="${nazQ}" data-ruolo="${ruolo}" title="Rimuovi">✕</button>
+        data-naz="${nazQ}" data-ruolo="${ruolo}" title="${t('squadra.tt_remove_player')}">✕</button>
     </div>`;
   }).join('');
 }
@@ -5307,11 +5311,11 @@ function _renderSquadraCapitano() {
       <button class="squadra-cap-remove-btn"
         data-cnome="${cap.nome.replace(/"/g,'&quot;')}"
         data-cnaz="${cap.nazione.replace(/"/g,'&quot;')}"
-        title="Rimuovi capitano">✕</button>
+        title="${t('squadra.tt_remove_cap')}">✕</button>
     </div>`;
   } else {
     listEl.innerHTML = `<div class="squadra-cap-summary empty">
-      Nessun capitano · clicca ⭐ su un giocatore (P/D/C)
+      ${t("squadra.no_cap_hint")}
     </div>`;
   }
 }
@@ -5441,17 +5445,17 @@ function _bindSquadraEvents(deadline) {
       }
     }
     _renderSquadraUI();
-    toast("Bozza ripristinata.");
+    toast(t("toast.draft_restored"));
   });
 }
 
 async function _salvaSquadra() {
-  if (isDeadlinePassata()) { toast("Deadline scaduta!", true); return; }
+  if (isDeadlinePassata()) { toast(t("toast.deadline_expired"), true); return; }
   const bozza = _squadraBozza;
   // Valida
   for (const [r, n] of Object.entries(ROSA_REQUISITI)) {
     if ((bozza[r]||[]).length !== n) {
-      toast(`Servono ${n} ${_ruoloLabel(r).toLowerCase()}${n>1?'i':'e'}! (hai ${(bozza[r]||[]).length})`, true);
+      toast(t("toast.need_players",{n,ruolo:t("roles."+r+"s").toLowerCase(),have:(bozza[r]||[]).length}), true);
       _squadraFiltroRuolo = r;
       _renderSquadraUI();
       return;
@@ -5463,7 +5467,7 @@ async function _salvaSquadra() {
   for (const [r, arr] of Object.entries(bozza)) {
     for (const g of arr) {
       if (nazViste.has(g.nazione)) {
-        conflitto = `Hai due giocatori di ${g.nazione}: ${nazViste.get(g.nazione)} e ${_escHtml(g.nome)}!`;
+        conflitto = t("toast.two_players_same_nation",{naz:g.nazione,a:nazViste.get(g.nazione),b:_escHtml(g.nome)});
         break;
       }
       nazViste.set(g.nazione, g.nome);
@@ -5472,7 +5476,7 @@ async function _salvaSquadra() {
   }
   if (conflitto) { toast(conflitto, true); return; }
 
-  if (!currentUser) { toast("Devi accedere per salvare la squadra.", true); return; }
+  if (!currentUser) { toast(t("toast.login_to_save"), true); return; }
 
   // Salva la rosa nel nodo self-service (scrivibile dall'utente stesso).
   // L'admin NON deve fare nulla: il merge mostrerà subito il partecipante.
@@ -5481,13 +5485,13 @@ async function _salvaSquadra() {
     rosa: JSON.parse(JSON.stringify(bozza)),
     capitano: capitanoNome
   });
-  if (!ok) { toast("Errore nel salvataggio. Riprova.", true); return; }
+  if (!ok) { toast(t("toast.save_retry"), true); return; }
 
   renderPage(currentPage());
-  toast("✅ Squadra salvata!");
+  toast(t("toast.squadra_saved"));
   // Aggiorna bottone salva
   const btn = document.getElementById("btnSalvaSquadra");
-  if (btn) { btn.textContent = "✅ Salvata!"; setTimeout(() => { btn.textContent = "💾 Salva Squadra"; }, 2000); }
+  if (btn) { btn.textContent = t("squadra.saved_btn"); setTimeout(() => { btn.textContent = t("squadra.save_btn"); }, 2000); }
 }
 
 function _startTimer() {
@@ -5502,7 +5506,7 @@ function _startTimer() {
     const hours = Math.floor((diff % 86400000) / 3600000);
     const mins  = Math.floor((diff % 3600000)  / 60000);
     const secs  = Math.floor((diff % 60000)    / 1000);
-    return (days > 0 ? `<strong>${days}g</strong> ` : "") +
+    return (days > 0 ? `<strong>${days}${t("squadra.d_short")}</strong> ` : "") +
       `<strong>${String(hours).padStart(2,'0')}h</strong> ` +
       `<strong>${String(mins).padStart(2,'0')}m</strong> ` +
       `<strong>${String(secs).padStart(2,'0')}s</strong>`;
@@ -5513,7 +5517,7 @@ function _startTimer() {
 
     // Nessuna deadline impostata: rose sempre aperte
     if (!deadlineMs) {
-      wrap.innerHTML = `<div class="squadra-timer active">🔓 Iscrizioni aperte</div>`;
+      wrap.innerHTML = `<div class="squadra-timer active">${t("squadra.timer_open")}</div>`;
       return;
     }
 
@@ -5522,7 +5526,7 @@ function _startTimer() {
       const diff   = deadlineMs - now;
       const urgent = diff < 3600000;
       wrap.innerHTML = `<div class="squadra-timer ${urgent ? 'urgent' : ''}">
-        ⏱ Chiusura iscrizioni tra ${fmtDiff(diff)}
+        ${t("squadra.timer_closing",{t:fmtDiff(diff)})}
       </div>`;
       return;
     }
@@ -5535,13 +5539,14 @@ function _startTimer() {
 
       if (now >= openMs && now < closeMs) {
         // Finestra attualmente aperta
+        const _lbl = t("sost.finestra_label",{n:id});
         if (closeMs === Infinity) {
-          wrap.innerHTML = `<div class="squadra-timer active">🔓 ${f.label} aperta</div>`;
+          wrap.innerHTML = `<div class="squadra-timer active">${t("squadra.timer_window_open",{label:_lbl})}</div>`;
         } else {
           const diff   = closeMs - now;
           const urgent = diff < 3600000;
           wrap.innerHTML = `<div class="squadra-timer active ${urgent ? 'urgent' : ''}">
-            🔓 ${f.label} — chiude tra ${fmtDiff(diff)}
+            ${t("squadra.timer_window_closing",{label:_lbl,t:fmtDiff(diff)})}
           </div>`;
         }
         return;
@@ -5551,14 +5556,14 @@ function _startTimer() {
         // Prossima finestra non ancora aperta (gap tra finestre)
         const diff = openMs - now;
         wrap.innerHTML = `<div class="squadra-timer upcoming">
-          🔒 ${f.label} apre tra ${fmtDiff(diff)}
+          ${t("squadra.timer_window_opens",{label:t("sost.finestra_label",{n:id}),t:fmtDiff(diff)})}
         </div>`;
         return;
       }
     }
 
     // Tutte le finestre chiuse
-    wrap.innerHTML = `<div class="squadra-timer expired">🔒 Finestre di cambio chiuse</div>`;
+    wrap.innerHTML = `<div class="squadra-timer expired">${t("squadra.timer_closed")}</div>`;
     clearInterval(_timerInterval);
   }
 
